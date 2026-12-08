@@ -564,6 +564,23 @@
                           class="w-full bg-input border border-input-border rounded px-3 py-2 text-sm text-copy font-mono">{{ old('robots_content', $robotsContent) }}</textarea>
             </div>
 
+            {{-- ads.txt --}}
+            <div class="border-b border-card-border pb-6">
+                <label class="inline-flex items-center gap-2 text-sm text-copy mb-2">
+                    <input type="hidden" name="ads_enabled" value="0">
+                    <input type="checkbox" name="ads_enabled" value="1"
+                           @checked($adsEnabled)>
+                    {{ __('messages.settings_ads_enabled') }}
+                </label>
+                <p class="mt-1 text-xs text-muted mb-3">{{ __('messages.settings_ads_enabled_help') }}</p>
+
+                <label class="block text-sm text-muted mb-1">{{ __('messages.settings_ads_content') }}</label>
+                <p class="text-xs text-muted mb-2">{{ __('messages.settings_ads_content_help') }}</p>
+                <textarea name="ads_content" rows="6" maxlength="5000"
+                          class="w-full bg-input border border-input-border rounded px-3 py-2 text-sm text-copy font-mono"
+                          placeholder="google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0">{{ old('ads_content', $adsContent) }}</textarea>
+            </div>
+
             {{-- llms.txt --}}
             <div class="border-b border-card-border pb-6">
                 <label class="inline-flex items-center gap-2 text-sm text-copy">

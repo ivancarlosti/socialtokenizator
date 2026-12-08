@@ -28,6 +28,21 @@ class WebStandardsController extends Controller
     }
 
     /**
+     * Serve ads.txt dynamically.
+     */
+    public function ads(): Response
+    {
+        if (! (bool) Setting::get('ads_enabled')) {
+            abort(404);
+        }
+
+        $content = Setting::get('ads_content', '');
+
+        return response($content, 200)
+            ->header('Content-Type', 'text/plain; charset=utf-8');
+    }
+
+    /**
      * Serve llms.txt — machine-readable list of all posts with descriptions.
      * Includes content from ALL supported locales.
      */

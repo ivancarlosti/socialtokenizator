@@ -86,6 +86,8 @@ class SettingsController extends Controller
             'aiGeneratePrompt'   => Setting::get('ai_generate_prompt', ''),
             'robotsEnabled'      => (bool) Setting::get('robots_enabled', true),
             'robotsContent'      => Setting::get('robots_content', "User-agent: *\nDisallow: /admin\nDisallow: /auth"),
+            'adsEnabled'         => (bool) Setting::get('ads_enabled'),
+            'adsContent'         => Setting::get('ads_content', ''),
             'llmsEnabled'        => (bool) Setting::get('llms_enabled'),
             'llmsFullEnabled'    => (bool) Setting::get('llms_full_enabled'),
             'sitemapEnabled'     => (bool) Setting::get('sitemap_enabled'),
@@ -120,6 +122,8 @@ class SettingsController extends Controller
             'ai_generate_prompt'    => ['nullable', 'string', 'max:20000'],
             'robots_enabled'        => ['nullable', 'boolean'],
             'robots_content'        => ['nullable', 'string', 'max:5000'],
+            'ads_enabled'           => ['nullable', 'boolean'],
+            'ads_content'           => ['nullable', 'string', 'max:5000'],
             'llms_enabled'          => ['nullable', 'boolean'],
             'llms_full_enabled'     => ['nullable', 'boolean'],
             'sitemap_enabled'       => ['nullable', 'boolean'],
@@ -337,6 +341,19 @@ class SettingsController extends Controller
             Setting::put('robots_content', $robotsContent);
         } else {
             Setting::forget('robots_content');
+        }
+
+        // Web Standards — ads.txt
+        if ($request->has('ads_enabled') && $request->input('ads_enabled') === '1') {
+            Setting::put('ads_enabled', '1');
+        } else {
+            Setting::forget('ads_enabled');
+        }
+        $adsContent = trim((string) ($request->input('ads_content', '')));
+        if ($adsContent !== '') {
+            Setting::put('ads_content', $adsContent);
+        } else {
+            Setting::forget('ads_content');
         }
 
         // Web Standards — llms.txt

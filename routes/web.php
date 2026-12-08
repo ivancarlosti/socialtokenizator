@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Route;
 
 // Web Standards — dynamic files served at root level
 Route::get('/robots.txt', [WebStandardsController::class, 'robots']);
+Route::get('/ads.txt', [WebStandardsController::class, 'ads']);
 Route::get('/llms.txt', [WebStandardsController::class, 'llms']);
 Route::get('/llms-full.txt', [WebStandardsController::class, 'llmsFull']);
 Route::get('/sitemap.xml', [WebStandardsController::class, 'sitemap']);
