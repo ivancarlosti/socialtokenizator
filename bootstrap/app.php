@@ -12,7 +12,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/healthz',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->trustProxies(at: '*');
+        $middleware->replace(
+            \Illuminate\Http\Middleware\TrustProxies::class,
+            \App\Http\Middleware\TrustProxies::class,
+        );
         $middleware->web(append: [
             \App\Http\Middleware\RedirectIndexPhp::class,
             \App\Http\Middleware\SetLocale::class,

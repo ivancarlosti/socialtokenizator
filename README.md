@@ -163,6 +163,8 @@ All variables live in `/docker/.env`. The documented template is `/docker/.env.e
 | `DOMAIN` | Used by reverse-proxy snippets (Traefik labels, etc.) |
 | `LOG_CHANNEL` / `LOG_LEVEL` | Logs go to container stderr by default |
 | `SESSION_SECURE_COOKIE` | `true` when serving over HTTPS |
+| `TRUSTED_PROXY_HOPS` | Number of reverse proxies in front of the app (default `0`; `1` for a single nginx/Caddy/Traefik, `2` behind a CDN) |
+| `TRUSTED_PROXIES` | Optional comma-separated proxy IPs/CIDRs; takes precedence over `TRUSTED_PROXY_HOPS` |
 | `DB_HOST` … `DB_PASSWORD` | Database connection — point these at your external MariaDB/MySQL server (with `docker-compose-bundle.yml`, `DB_HOST` is pinned to `mariadb` and the rest also bootstrap the bundled database) |
 | `DB_ROOT_PASSWORD` | Root password of the bundled MariaDB (`docker-compose-bundle.yml` only) |
 | `FILESYSTEM_DISK` | Always `r2` for production |
@@ -519,7 +521,14 @@ The theme is implemented via CSS custom properties that switch between two color
 
 ## Reverse-proxy examples
 
-The app trusts `X-Forwarded-*` headers from any upstream (it has no exposed surface beyond the compose host port), so most proxies "just work". Two starter snippets:
+The app honours `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Forwarded-Port`, and `X-Real-IP`, but only from the proxies you explicitly trust:
+
+- **`TRUSTED_PROXY_HOPS`** (default `0`) — number of proxies directly in front of the app. `0` ignores forwarded headers and uses the TCP peer. Set `1` for a single nginx/Caddy/Traefik, `2` when a CDN or load balancer sits in front of that proxy, and so on.
+- **`TRUSTED_PROXIES`** (optional) — comma-separated proxy IPs/CIDRs. When set, it takes precedence over `TRUSTED_PROXY_HOPS` and forwarded headers are honoured only when the TCP peer matches. Use this when you know the proxy addresses and the hop count may vary. `*` trusts the directly connected peer only.
+- Only trust forwarded headers (a non-zero hop count, or `TRUSTED_PROXIES`) when the app port cannot be reached directly — publish it on loopback or a private network. Otherwise a client can send its own `X-Forwarded-For` and choose the address the app records.
+- When TLS terminates at the proxy, also set `APP_URL` to the public `https://…` URL and `SESSION_SECURE_COOKIE=true` so generated links and cookies stay on HTTPS.
+
+Three starter snippets (all assume `TRUSTED_PROXY_HOPS=1`):
 
 ### Nginx (host system)
 
@@ -546,9 +555,19 @@ server {
 }
 ```
 
+### Caddy
+
+Caddy sets `X-Forwarded-For`, `X-Forwarded-Proto`, and `X-Forwarded-Host` automatically:
+
+```caddyfile
+socialtokenizator.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
 ### Traefik (Docker labels)
 
-Uncomment the `labels:` block at the bottom of `/docker/docker-compose.yml` and join the app container to your existing `proxy` network. Sample:
+Join the app container to your existing `proxy` network and add these labels to the `socialtokenizator` service:
 
 ```yaml
 labels:
@@ -617,7 +636,8 @@ Both tools should show the image and description from your image detail page.
 | Login at `/auth/login` returns 404 | `AUTH_METHOD` is not set to `account`, or the container hasn't been restarted after editing `.env`. |
 | Login refused with "must add this user first" | The email is not yet in **Admin → Settings → Users**. Add it there (or sign in with the first account before adding more). |
 | Keycloak callback returns `Invalid redirect_uri` | The URI configured in the Keycloak client must **exactly** match `KEYCLOAK_REDIRECT_URI` (scheme + host + path). |
-| `419 Page Expired` on form posts | Likely a cookie / proxy issue. Make sure `APP_URL` matches the public scheme/host and `SESSION_SECURE_COOKIE` is `true` only over HTTPS. |
+| Every visitor appears as the proxy's IP | Set `TRUSTED_PROXY_HOPS=1` (or `2` behind a CDN/load balancer) or `TRUSTED_PROXIES`, and keep the app port reachable only through the proxy. |
+| `419 Page Expired` on form posts | Likely a cookie / proxy issue. Make sure `APP_URL` matches the public scheme/host, `SESSION_SECURE_COOKIE` is `true` only over HTTPS, and the proxy forwards `X-Forwarded-Proto`. |
 | `Unsupported cipher or incorrect key length` | The `APP_KEY` in your `.env` is missing the `base64:` prefix. It must be exactly `APP_KEY=base64:<key>`, not `APP_KEY=<key>`. Run `echo "base64:$(openssl rand -base64 32)"` to generate a valid one. After fixing, run `docker compose up -d` (not restart) to recreate the container. |
 
 ---
