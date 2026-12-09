@@ -1,0 +1,58 @@
+name: socialtokenizator-bundle
+
+# All-in-one variant of docker-compose.yml: the app plus a local MariaDB.
+#
+# Use this *instead of* docker-compose.yml (running both would fight for PORT):
+#   docker compose -f docker-compose-bundle.yml pull
+#   docker compose -f docker-compose-bundle.yml up -d
+#
+# The app talks to the "mariadb" service, so DB_HOST/DB_PORT are pinned here.
+# DB_DATABASE, DB_USERNAME, DB_PASSWORD and DB_ROOT_PASSWORD are read from
+# docker/.env when it exists (Compose interpolation), otherwise the defaults
+# below are used. Both services share them, so they always match.
+
+services:
+  socialtokenizator:
+    image: ghcr.io/ivancarlosti/socialtokenizator:latest
+    env_file:
+      - .env
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: mariadb
+      DB_PORT: "3306"
+      DB_DATABASE: ${DB_DATABASE:-socialtokenizator}
+      DB_USERNAME: ${DB_USERNAME:-stk}
+      DB_PASSWORD: ${DB_PASSWORD:-change-me}
+    ports:
+      - "${PORT:-8080}:80"
+    restart: unless-stopped
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    depends_on:
+      mariadb:
+        condition: service_healthy
+
+  mariadb:
+    image: mariadb:11.8
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    environment:
+      MARIADB_DATABASE: ${DB_DATABASE:-socialtokenizator}
+      MARIADB_USER: ${DB_USERNAME:-stk}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-change-me}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-change-me-root}
+      # Applies pending upgrades when the image is bumped, reusing the volume.
+      MARIADB_AUTO_UPGRADE: "1"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  mariadb-data:

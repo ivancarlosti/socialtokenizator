@@ -5,6 +5,7 @@
 /storage/*.key
 /storage/pail
 /vendor
+/docker/.env
 .phpactor.json
 .phpunit.result.cache
 Homestead.json

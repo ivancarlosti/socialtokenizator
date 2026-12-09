@@ -20,6 +20,7 @@ A self-hosted, single-container image-sharing web app.
 0. [Overview](#overview)
 1. [Architecture](#architecture)
 2. [Quick start](#quick-start)
+   - [Bundled MariaDB (all-in-one)](#bundled-mariadb-all-in-one)
 3. [Configuration reference (`.env`)](#configuration-reference-env)
 4. [Cloudflare R2 setup](#cloudflare-r2-setup)
 5. [Authentication modes](#authentication-modes)
@@ -46,7 +47,7 @@ A self-hosted, single-container image-sharing web app.
 - Private uploads behind a pluggable auth layer (`account` / `keycloak`).
 - Uploads accept **JPG, PNG, WebP, GIF, and AVIF** images (max 32 MB).
 - Object storage on **Cloudflare R2** (S3-compatible).
-- MySQL for metadata, tags, categories, and source links.
+- MariaDB / MySQL for metadata, tags, categories, and source links.
 - Server-rendered Open Graph + Twitter Card tags so links unfurl perfectly on X and Facebook.
 - Three-language UI (en_US, es_MX, pt_BR) with AI-powered translation for post descriptions.
 - Dark and light theme with auto-detection and manual toggle.
@@ -73,11 +74,12 @@ ghcr.io/ivancarlosti/socialtokenizator:latest
                                             │  app container (this image)  │
                                             │  nginx + php-fpm + Laravel   │
                                             └──────────────┬───────────────┘
-                                                           │ MySQL (TCP)
+                                                           │ MySQL protocol (TCP)
                                                            ▼
                                             ┌──────────────────────────────┐
-                                            │   external MySQL / MariaDB   │
-                                            │        (you provide)         │
+                                            │  MariaDB / MySQL             │
+                                            │  bundled or external         │
+                                            │  (docker-compose-bundle.yml) │
                                             └──────────────────────────────┘
 
                                Cloudflare R2 (object storage, public read URL)
@@ -86,8 +88,9 @@ ghcr.io/ivancarlosti/socialtokenizator:latest
 ```
 
 - The app container exposes only port **80** internally; the host port (default `8080`) is set by `PORT`.
-- Image bytes never live in the container or in MySQL — only the R2 object key + metadata.
-- The compose file does **not** include a MySQL service — you point the app at an existing database via `DB_HOST`.
+- Image bytes never live in the container or in MariaDB — only the R2 object key + metadata.
+- `docker/docker-compose.yml` does **not** include a database service — you point the app at an existing one via `DB_HOST`.
+- `docker/docker-compose-bundle.yml` is the all-in-one alternative: it adds a local **MariaDB** container with a persistent volume.
 
 ---
 
@@ -95,7 +98,7 @@ ghcr.io/ivancarlosti/socialtokenizator:latest
 
 Prerequisites:
 
-- Linux host with **Docker** + **Docker Compose v2**.
+- Linux host with **Docker** + **Docker Compose v2.24+** (needed for the optional `.env` entry in `env_file`).
 - A Cloudflare account (free tier is enough) with R2 enabled.
 - A reverse proxy in front of the app for HTTPS (recommended).
 
@@ -106,9 +109,10 @@ Steps:
 git clone https://github.com/ivancarlosti/socialtokenizator.git
 cd socialtokenizator/docker
 
-# 2. Configure
+# 2. Configure (optional — .env.example already provides the defaults;
+#    copy it to .env to override credentials, R2 keys, AUTH_METHOD, etc.)
 cp .env.example .env
-$EDITOR .env       # fill in MySQL passwords, R2 keys, AUTH_METHOD, etc.
+$EDITOR .env
 
 # 3. Generate APP_KEY (one-off)
 echo "base64:$(openssl rand -base64 32)"
@@ -121,11 +125,32 @@ docker compose up -d
 
 Visit `http://<host>:8080` (or your proxied domain). On first boot the app waits for the database to be reachable, runs migrations, then starts serving.
 
+`docker-compose.yml` reads `.env.example` first and your `.env` second, so the stack boots with the documented defaults even if you never create a `.env` — a `.env` is only needed to override values (credentials, R2 keys, auth).
+
+### Bundled MariaDB (all-in-one)
+
+No external database? Use `docker-compose-bundle.yml` instead of `docker-compose.yml` (both bind `PORT`, so run only one of them):
+
+```bash
+cd socialtokenizator/docker
+cp .env.example .env          # set DB_PASSWORD, DB_ROOT_PASSWORD, R2 keys, AUTH_METHOD…
+docker compose -f docker-compose-bundle.yml pull
+docker compose -f docker-compose-bundle.yml up -d
+```
+
+What it adds:
+
+- a `mariadb` service (`mariadb:11.8` LTS, `utf8mb4`) with a healthcheck; the app only starts once it is ready;
+- a named volume `mariadb-data` so data survives `docker compose down` / image upgrades (add `-v` to `down` to wipe it);
+- `DB_HOST=mariadb` pinned for the app, while `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` and `DB_ROOT_PASSWORD` are shared with MariaDB from your `.env` (defaults: `socialtokenizator` / `stk` / `change-me` / `change-me-root` — change them).
+
+The database is not published on the host; only the app can reach it.
+
 ---
 
 ## Configuration reference (`.env`)
 
-All variables live in `/docker/.env`. The full template with comments is `/docker/.env.example`.
+All variables live in `/docker/.env`. The documented template is `/docker/.env.example` — it is always loaded first, and `.env` (when present) overrides it.
 
 | Variable | Purpose |
 |---|---|
@@ -138,7 +163,8 @@ All variables live in `/docker/.env`. The full template with comments is `/docke
 | `DOMAIN` | Used by reverse-proxy snippets (Traefik labels, etc.) |
 | `LOG_CHANNEL` / `LOG_LEVEL` | Logs go to container stderr by default |
 | `SESSION_SECURE_COOKIE` | `true` when serving over HTTPS |
-| `DB_HOST` … `DB_PASSWORD` | MySQL connection — point these at your external database server |
+| `DB_HOST` … `DB_PASSWORD` | Database connection — point these at your external MariaDB/MySQL server (with `docker-compose-bundle.yml`, `DB_HOST` is pinned to `mariadb` and the rest also bootstrap the bundled database) |
+| `DB_ROOT_PASSWORD` | Root password of the bundled MariaDB (`docker-compose-bundle.yml` only) |
 | `FILESYSTEM_DISK` | Always `r2` for production |
 | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | R2 API token credentials |
 | `R2_BUCKET` | Bucket name |
@@ -547,6 +573,8 @@ docker compose up -d
 
 Migrations run automatically on container start.
 
+Using `docker-compose-bundle.yml`? Keep `-f docker-compose-bundle.yml` on every command. The `mariadb` service is upgraded in place on top of the same volume (`MARIADB_AUTO_UPGRADE=1`); take a backup first.
+
 ### Logs
 
 ```bash
@@ -557,7 +585,11 @@ PHP-FPM, nginx, and the entrypoint script all stream to the container's stdout/s
 
 ### Backups
 
-- **MySQL** — back up your external database using `mysqldump` or your preferred backup tool.
+- **Database** — external MariaDB/MySQL: use `mysqldump` or your preferred backup tool. Bundled MariaDB:
+  ```bash
+  docker compose -f docker-compose-bundle.yml exec mariadb \
+      sh -c 'exec mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' > backup.sql
+  ```
 - **Images** — they live in R2; use Cloudflare R2's lifecycle / replication tools, or `rclone` against the S3 endpoint, depending on your retention plan.
 
 ### Verifying social-share previews
@@ -576,7 +608,9 @@ Both tools should show the image and description from your image detail page.
 | Symptom | Likely cause / fix |
 |---|---|
 | `502 Bad Gateway` on first boot | The app is still waiting for the database. `docker compose logs socialtokenizator` should show `Waiting for MySQL…`. Wait ~20 s. |
-| `SQLSTATE[HY000] [2002]` | Database never became reachable. Check `DB_HOST`, `DB_PORT`, `DB_USERNAME`, and `DB_PASSWORD` in your `.env`. |
+| `SQLSTATE[HY000] [2002]` | Database never became reachable. Check `DB_HOST`, `DB_PORT`, `DB_USERNAME`, and `DB_PASSWORD` in your `.env` (with the bundle, check `docker compose -f docker-compose-bundle.yml logs mariadb`). |
+| `port is already allocated` on start | The other compose variant is already running. Stop it, or set a different `PORT`. |
+| Bundled database empty after `docker compose down -v` | `-v` removes the `mariadb-data` volume. Drop `-v` to keep data across restarts. |
 | Images return `403` from R2 | Bucket public access not configured. Either enable the `r2.dev` URL or attach a custom domain. Re-check `R2_PUBLIC_URL`. |
 | Images upload but display broken | `R2_PUBLIC_URL` mismatch with where the bucket is actually served. Open the image in a new tab — the URL should load directly. |
 | OG/Twitter previews stale | Social platforms cache aggressively. Use the *Sharing Debugger* / *Card Validator* and click "scrape again". |
@@ -594,8 +628,9 @@ Both tools should show the image and description from your image detail page.
 /Dockerfile              ← image build (used by GitHub Actions; you don't run this locally)
 /build/                  ← files baked into the image (nginx, php-fpm, supervisord, entrypoint)
 /docker/                 ← what you actually deploy
-    docker-compose.yml
-    .env.example
+    docker-compose.yml         ← app only, external database
+    docker-compose-bundle.yml  ← app + local MariaDB (all-in-one)
+    .env.example               ← configuration template (loaded by both)
 /app /bootstrap /config /database /public /resources /routes /storage   ← Laravel application
 /.github/workflows/      ← CI (do not edit)
 ```
