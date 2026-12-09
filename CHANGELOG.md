@@ -1,3 +1,10 @@
+# [8.8.0](https://github.com/ivancarlosti/socialtokenizator/compare/v8.7.1...v8.8.0) (2026-12-09)
+
+
+### Features
+
+* **proxy:** add configurable trusted proxy handling with hop counting ([6a1170a](https://github.com/ivancarlosti/socialtokenizator/commit/6a1170abab9b9486d84b75cd236853b6684d5777))
+
 ## [8.7.1](https://github.com/ivancarlosti/socialtokenizator/compare/v8.7.0...v8.7.1) (2026-12-09)
 
 # [8.7.0](https://github.com/ivancarlosti/socialtokenizator/compare/v8.6.0...v8.7.0) (2026-12-09)
