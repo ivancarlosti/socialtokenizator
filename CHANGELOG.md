@@ -1,3 +1,10 @@
+# [8.7.0](https://github.com/ivancarlosti/socialtokenizator/compare/v8.6.0...v8.7.0) (2026-12-09)
+
+
+### Features
+
+* **docker:** add all-in-one bundle compose with local MariaDB ([72446a7](https://github.com/ivancarlosti/socialtokenizator/commit/72446a782a3c1b5a9a6f83a33856d80e52bab452))
+
 # [8.6.0](https://github.com/ivancarlosti/socialtokenizator/compare/v8.5.8...v8.6.0) (2026-12-08)
 
 
