@@ -1,3 +1,5 @@
+## [8.8.1](https://github.com/ivancarlosti/socialtokenizator/compare/v8.8.0...v8.8.1) (2026-12-16)
+
 # [8.8.0](https://github.com/ivancarlosti/socialtokenizator/compare/v8.7.1...v8.8.0) (2026-12-09)
 
 
