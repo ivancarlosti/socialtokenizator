@@ -1,7 +1,10 @@
 # syntax=docker/dockerfile:1.7
 
 # ---------- Stage 1: Composer install ----------
-FROM composer:2 AS vendor
+# Run Composer on the same PHP 8.6 runtime as the final stage so the generated
+# platform check and package discovery match the shipped PHP version.
+FROM php:8.6.0-cli-alpine AS vendor
+COPY --from=composer:2.11.4 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app
 COPY composer.json composer.lock* ./
@@ -32,7 +35,7 @@ RUN composer dump-autoload --optimize --no-dev
 
 
 # ---------- Stage 2: Tailwind CSS build ----------
-FROM node:24-alpine AS assets
+FROM node:26-alpine AS assets
 
 WORKDIR /app
 COPY package.json package-lock.json* ./
@@ -44,21 +47,20 @@ RUN npx @tailwindcss/cli -i ./resources/css/app.css -o ./public/css/app.css --mi
 
 
 # ---------- Stage 3: Runtime ----------
-# PHP 8.5.12 is the first release patched for:
-#   CVE-2026-109618 / GHSA-w8hw-w9fx-j79w (RCE via OOM corruption)
-#   CVE-2026-109619 / GHSA-6wmf-4rv5-p3rp (RCE via stale global state)
-# Equivalent fixed releases on older branches: 8.2.35, 8.3.36, 8.4.27.
-# Do not lower this floor without checking those advisories.
-FROM php:8.5.12-fpm-alpine AS runtime
+# PHP 8.6.0 is the current stable release (and includes the fixes for
+# CVE-2026-109618 / GHSA-w8hw-w9fx-j79w and CVE-2026-109619 /
+# GHSA-6wmf-4rv5-p3rp landed in 8.5.12 and earlier supported branches).
+# Fail the build if the resolved base image is older than this floor.
+FROM php:8.6.0-fpm-alpine AS runtime
 
 # Fail the build if the resolved base image is older than the patched release.
-RUN php -r 'exit(version_compare(PHP_VERSION, "8.5.12", ">=") ? 0 : 1);'
+RUN php -r 'exit(version_compare(PHP_VERSION, "8.6.0", ">=") ? 0 : 1);'
 
 ENV APP_ENV=production \
     APP_DEBUG=false \
     COMPOSER_ALLOW_SUPERUSER=1
 
-# NOTE: OPcache is compiled statically into the PHP 8.5 binary (there is no
+# NOTE: OPcache is compiled statically into the PHP 8.6 binary (there is no
 # modules/opcache.so), so it must NOT be passed to docker-php-ext-install.
 # It is tuned through build/php/php.ini and can be checked with
 # `php --ri 'Zend OPcache'`.

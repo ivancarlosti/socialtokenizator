@@ -140,7 +140,7 @@ docker compose -f docker-compose-bundle.yml up -d
 
 What it adds:
 
-- a `mariadb` service (`mariadb:11.8` LTS, `utf8mb4`) with a healthcheck; the app only starts once it is ready;
+- a `mariadb` service (`mariadb:12.3.4` LTS, `utf8mb4`) with a healthcheck; the app only starts once it is ready;
 - a named volume `mariadb-data` so data survives `docker compose down` / image upgrades (add `-v` to `down` to wipe it);
 - `DB_HOST=mariadb` pinned for the app, while `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` and `DB_ROOT_PASSWORD` are shared with MariaDB from your `.env` (defaults: `socialtokenizator` / `stk` / `change-me` / `change-me-root` — change them).
 

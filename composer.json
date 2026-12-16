@@ -4,9 +4,9 @@
     "description": "Image-sharing web app with R2 storage, MySQL, and pluggable auth.",
     "license": "MIT",
     "require": {
-        "php": "^8.5",
-        "laravel/framework": "^13.46",
-        "laravel/socialite": "^5.16",
+        "php": "^8.6",
+        "laravel/framework": "^13.47",
+        "laravel/socialite": "^5.33",
         "league/flysystem-aws-s3-v3": "^3.0",
         "socialiteproviders/keycloak": "^5.3"
     },
@@ -33,7 +33,7 @@
         "preferred-install": "dist",
         "sort-packages": true,
         "platform": {
-            "php": "8.5"
+            "php": "8.6"
         }
     },
     "minimum-stability": "stable",
