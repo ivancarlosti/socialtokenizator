@@ -5,6 +5,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.6",
+        "ext-mbstring": "*",
         "laravel/framework": "^13.48",
         "laravel/socialite": "^5.33",
         "league/flysystem-aws-s3-v3": "^3.0",

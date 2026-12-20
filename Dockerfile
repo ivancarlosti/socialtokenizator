@@ -3,7 +3,7 @@
 # ---------- Stage 1: Composer install ----------
 # Run Composer on the same PHP 8.6 runtime as the final stage so the generated
 # platform check and package discovery match the shipped PHP version.
-FROM php:8.6.0-cli-alpine AS vendor
+FROM php:8.6.1-cli-alpine AS vendor
 COPY --from=composer:2.11.4 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app
@@ -47,14 +47,12 @@ RUN npx @tailwindcss/cli -i ./resources/css/app.css -o ./public/css/app.css --mi
 
 
 # ---------- Stage 3: Runtime ----------
-# PHP 8.6.0 is the current stable release (and includes the fixes for
-# CVE-2026-109618 / GHSA-w8hw-w9fx-j79w and CVE-2026-109619 /
-# GHSA-6wmf-4rv5-p3rp landed in 8.5.12 and earlier supported branches).
+# PHP 8.6.1 is the current stable security release (2026-12-17).
 # Fail the build if the resolved base image is older than this floor.
-FROM php:8.6.0-fpm-alpine AS runtime
+FROM php:8.6.1-fpm-alpine AS runtime
 
 # Fail the build if the resolved base image is older than the patched release.
-RUN php -r 'exit(version_compare(PHP_VERSION, "8.6.0", ">=") ? 0 : 1);'
+RUN php -r 'exit(version_compare(PHP_VERSION, "8.6.1", ">=") ? 0 : 1);'
 
 ENV APP_ENV=production \
     APP_DEBUG=false \
