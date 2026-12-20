@@ -1,3 +1,10 @@
+# [8.9.0](https://github.com/ivancarlosti/socialtokenizator/compare/v8.8.1...v8.9.0) (2026-12-20)
+
+
+### Features
+
+* **storage:** add AWS S3 support alongside Cloudflare R2 ([959f2ff](https://github.com/ivancarlosti/socialtokenizator/commit/959f2ff7e3173a44f0f07397aff56445a66e7109))
+
 ## [8.8.1](https://github.com/ivancarlosti/socialtokenizator/compare/v8.8.0...v8.8.1) (2026-12-16)
 
 # [8.8.0](https://github.com/ivancarlosti/socialtokenizator/compare/v8.7.1...v8.8.0) (2026-12-09)
