@@ -89,6 +89,7 @@ RUN set -eux; \
         pdo_mysql \
         bcmath \
         intl \
+        mbstring \
         zip \
         gd \
         exif; \
