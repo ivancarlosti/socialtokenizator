@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ObjectStorage;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -132,8 +133,7 @@ class Image extends Model
 
     public function getPublicUrlAttribute(): string
     {
-        $base = rtrim((string) config('filesystems.disks.r2.url'), '/');
-        return $base.'/'.ltrim($this->r2_key, '/');
+        return ObjectStorage::url($this->r2_key) ?? '';
     }
 
     /**
@@ -144,8 +144,7 @@ class Image extends Model
     public function getOgImageUrlAttribute(): string
     {
         if (! empty($this->og_image_key)) {
-            $base = rtrim((string) config('filesystems.disks.r2.url'), '/');
-            return $base.'/'.ltrim($this->og_image_key, '/');
+            return ObjectStorage::url($this->og_image_key) ?? '';
         }
 
         return $this->public_url;

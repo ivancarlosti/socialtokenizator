@@ -5,12 +5,11 @@ namespace App\Support;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Trait providing server-side image download from a URL and storage to R2.
+ * Trait providing server-side image download from a URL and storage to object storage.
  *
  * Used by both Api\PostController and Admin\UploadController to avoid
  * duplicating the download-and-validate logic.
@@ -34,7 +33,7 @@ trait ImageUrlDownloader
     }
 
     /**
-     * Download an image from a URL, validate it, and store it to R2.
+     * Download an image from a URL, validate it, and store it to object storage.
      *
      * @param  string  $url  The publicly-accessible image URL.
      * @return array{ uuid: string, r2_key: string, original_filename: string, mime_type: string, width: int|null, height: int|null }
@@ -97,7 +96,7 @@ trait ImageUrlDownloader
         $uuid = (string) Str::uuid();
         $r2Key = 'images/' . $uuid . '.' . $ext;
 
-        Storage::disk('r2')->put($r2Key, $body, [
+        ObjectStorage::disk()->put($r2Key, $body, [
             'visibility' => 'public',
             'ContentType' => $mime,
         ]);

@@ -10,10 +10,10 @@ use App\Support\FaviconProcessor;
 use App\Support\ImageMime;
 use App\Support\IpWhitelist;
 use App\Support\Locales;
+use App\Support\ObjectStorage;
 use App\Support\UserAuthorizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -468,7 +468,7 @@ class SettingsController extends Controller
     {
         $existing = Setting::get($settingKey);
         if ($existing) {
-            Storage::disk('r2')->delete($existing);
+            ObjectStorage::disk()->delete($existing);
             Setting::forget($settingKey);
         }
     }
@@ -627,7 +627,7 @@ class SettingsController extends Controller
         $mime = ImageMime::ofUploadedFile($file) ?? $file->getMimeType();
         $ext = ImageMime::extension($mime);
         $key = $prefix.'/'.Str::uuid().'.'.$ext;
-        Storage::disk('r2')->putFileAs('', $file, $key, [
+        ObjectStorage::disk()->putFileAs('', $file, $key, [
             'visibility'  => 'public',
             'ContentType' => $mime,
         ]);

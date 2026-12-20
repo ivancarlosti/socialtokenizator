@@ -10,10 +10,10 @@ use App\Models\Tag;
 use App\Rules\ImageFile;
 use App\Support\ImageMime;
 use App\Support\ImageUrlDownloader;
+use App\Support\ObjectStorage;
 use App\Support\OgImageProcessor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class UploadController extends Controller
@@ -65,7 +65,7 @@ class UploadController extends Controller
             $uuid = (string) Str::uuid();
             $r2Key = 'images/'.$uuid.'.'.$ext;
 
-            Storage::disk('r2')->putFileAs('', $file, $r2Key, [
+            ObjectStorage::disk()->putFileAs('', $file, $r2Key, [
                 'visibility' => 'public',
                 'ContentType' => $mime,
             ]);
@@ -199,7 +199,7 @@ class UploadController extends Controller
                 $uuid = (string) Str::uuid();
                 $r2Key = 'images/' . $uuid . '.' . $ext;
 
-                Storage::disk('r2')->putFileAs('', $file, $r2Key, [
+                ObjectStorage::disk()->putFileAs('', $file, $r2Key, [
                     'visibility'  => 'public',
                     'ContentType' => $mime,
                 ]);
@@ -216,8 +216,8 @@ class UploadController extends Controller
                     'height'            => $height,
                 ]);
 
-                // Delete old image from R2 after successful replacement
-                Storage::disk('r2')->delete($oldR2Key);
+                // Delete old image from object storage after successful replacement
+                ObjectStorage::disk()->delete($oldR2Key);
             } elseif (! empty($validated['image_url'])) {
                 $replaced = true;
                 $oldR2Key = $image->r2_key;
@@ -234,7 +234,7 @@ class UploadController extends Controller
                     'height'            => $imageMeta['height'],
                 ]);
 
-                Storage::disk('r2')->delete($oldR2Key);
+                ObjectStorage::disk()->delete($oldR2Key);
             }
 
             // ── Metadata update ──
@@ -277,7 +277,7 @@ class UploadController extends Controller
 
         if ($replaced) {
             if ($oldOgKey) {
-                Storage::disk('r2')->delete($oldOgKey);
+                ObjectStorage::disk()->delete($oldOgKey);
             }
             $this->generateOgThumbnail($image);
         }
@@ -289,9 +289,9 @@ class UploadController extends Controller
     public function destroy(string $uuid)
     {
         $image = Image::where('uuid', $uuid)->firstOrFail();
-        Storage::disk('r2')->delete($image->r2_key);
+        ObjectStorage::disk()->delete($image->r2_key);
         if ($image->og_image_key) {
-            Storage::disk('r2')->delete($image->og_image_key);
+            ObjectStorage::disk()->delete($image->og_image_key);
         }
         $image->delete();
         return redirect()->route('home')->with('status', 'Image deleted.');

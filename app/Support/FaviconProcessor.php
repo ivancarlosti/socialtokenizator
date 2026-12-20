@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -26,7 +25,7 @@ final class FaviconProcessor
     ];
 
     /**
-     * Process an uploaded favicon and return the R2 keys of every generated
+     * Process an uploaded favicon and return the storage keys of every generated
      * variant: original, svg, 32, 180, 192, 512 (nullable when not produced).
      *
      * @return array{original:string, svg:?string, 32:?string, 180:?string, 192:?string, 512:?string}
@@ -48,7 +47,7 @@ final class FaviconProcessor
         // SVG: the uploaded file itself is the scalable favicon.
         if ($mime === 'image/svg+xml') {
             $key = self::PREFIX.'/favicon.svg';
-            Storage::disk('r2')->putFileAs('', $file, $key, [
+            ObjectStorage::disk()->putFileAs('', $file, $key, [
                 'visibility'  => 'public',
                 'ContentType' => 'image/svg+xml',
             ]);
@@ -65,7 +64,7 @@ final class FaviconProcessor
 
         // Original (fallback icon) keeps the historical UUID key layout.
         $originalKey = self::PREFIX.'/'.Str::uuid().'.'.$ext;
-        Storage::disk('r2')->putFileAs('', $file, $originalKey, [
+        ObjectStorage::disk()->putFileAs('', $file, $originalKey, [
             'visibility'  => 'public',
             'ContentType' => $mime,
         ]);
@@ -143,7 +142,7 @@ final class FaviconProcessor
             return false;
         }
 
-        Storage::disk('r2')->put($key, $png, [
+        ObjectStorage::disk()->put($key, $png, [
             'visibility'  => 'public',
             'ContentType' => 'image/png',
         ]);

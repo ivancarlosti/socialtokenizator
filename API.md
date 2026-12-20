@@ -141,7 +141,7 @@ Creates a new post with an image. You must provide **either** `image` (file uplo
 | `tags` | String | No | Comma-separated tags (e.g. `ai,opensource,linux`) |
 | `sources` | String (JSON) | No | JSON array of `{url, label?}` objects |
 
-> **About `image_url`:** The server downloads the image from the provided URL, validates it (MIME type, size ≤ 32 MB), and stores it in the same R2 bucket as file uploads. This avoids hotlinking — the image is self-hosted. If both `image` and `image_url` are sent, the file upload (`image`) takes precedence.
+> **About `image_url`:** The server downloads the image from the provided URL, validates it (MIME type, size ≤ 32 MB), and stores it in the same R2/S3 bucket as file uploads. This avoids hotlinking — the image is self-hosted. If both `image` and `image_url` are sent, the file upload (`image`) takes precedence.
 
 > **Author attribution:** The post is automatically associated with the user who owns the API token used for the request. The `author` object in the response reflects that user.
 
@@ -580,7 +580,7 @@ This workflow sends an image URL directly — the server downloads and hosts it.
 }
 ```
 
-> **Tip:** The server downloads the image, validates it, and stores it in R2 — no hotlinking. If both `image` (file) and `image_url` are sent, the file upload takes priority.
+> **Tip:** The server downloads the image, validates it, and stores it in the configured R2/S3 bucket — no hotlinking. If both `image` (file) and `image_url` are sent, the file upload takes priority.
 
 ---
 

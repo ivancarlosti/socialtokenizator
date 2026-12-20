@@ -4,14 +4,13 @@ namespace App\Support;
 
 use App\Models\Image;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Generates the 1200x630 OpenGraph/feed thumbnail for a post.
  *
  * The original image is scaled to fit inside a 1200x630 solid-black canvas
  * while preserving its aspect ratio, then encoded as JPEG (quality 85) and
- * uploaded back to R2 under the "og/{uuid}.jpg" key.
+ * uploaded back to object storage under the "og/{uuid}.jpg" key.
  */
 final class OgImageProcessor
 {
@@ -21,7 +20,7 @@ final class OgImageProcessor
     public const MIME = 'image/jpeg';
 
     /**
-     * Generate the thumbnail for an image and return its R2 key.
+     * Generate the thumbnail for an image and return its storage key.
      *
      * Returns null when generation is not possible (missing original,
      * unavailable GD decoder, or encoding failure) so callers can leave
@@ -42,9 +41,9 @@ final class OgImageProcessor
             return null;
         }
 
-        $bytes = Storage::disk('r2')->get($originalKey);
+        $bytes = ObjectStorage::disk()->get($originalKey);
         if (! is_string($bytes) || $bytes === '') {
-            Log::warning('OgImageProcessor: unable to read original from R2.', [
+            Log::warning('OgImageProcessor: unable to read original from object storage.', [
                 'image_id' => $image->id,
                 'r2_key'   => $originalKey,
             ]);
@@ -73,7 +72,7 @@ final class OgImageProcessor
         }
 
         $key = 'og/'.$image->uuid.'.jpg';
-        Storage::disk('r2')->put($key, $jpeg, [
+        ObjectStorage::disk()->put($key, $jpeg, [
             'visibility'  => 'public',
             'ContentType' => self::MIME,
         ]);

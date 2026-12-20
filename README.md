@@ -22,7 +22,9 @@ A self-hosted, single-container image-sharing web app.
 2. [Quick start](#quick-start)
    - [Bundled MariaDB (all-in-one)](#bundled-mariadb-all-in-one)
 3. [Configuration reference (`.env`)](#configuration-reference-env)
-4. [Cloudflare R2 setup](#cloudflare-r2-setup)
+4. [Object storage setup](#object-storage-setup)
+   - [Cloudflare R2](#cloudflare-r2-setup)
+   - [AWS S3](#aws-s3-setup)
 5. [Authentication modes](#authentication-modes)
    - [`account` + reCAPTCHA](#auth_methodaccount)
    - [`keycloak` (OIDC SSO)](#auth_methodkeycloak)
@@ -46,7 +48,7 @@ A self-hosted, single-container image-sharing web app.
 - Public, anonymous browsing — every image gets a stable, shareable UUID URL.
 - Private uploads behind a pluggable auth layer (`account` / `keycloak`).
 - Uploads accept **JPG, PNG, WebP, GIF, and AVIF** images (max 32 MB).
-- Object storage on **Cloudflare R2** (S3-compatible).
+- Object storage on **Cloudflare R2** or **AWS S3** (S3-compatible).
 - MariaDB / MySQL for metadata, tags, categories, and source links.
 - Server-rendered Open Graph + Twitter Card tags so links unfurl perfectly on X and Facebook.
 - Three-language UI (en_US, es_MX, pt_BR) with AI-powered translation for post descriptions.
@@ -82,13 +84,13 @@ ghcr.io/ivancarlosti/socialtokenizator:latest
                                             │  (docker-compose-bundle.yml) │
                                             └──────────────────────────────┘
 
-                               Cloudflare R2 (object storage, public read URL)
+                               Cloudflare R2 / AWS S3 (object storage, public read URL)
                                ▲                                          ▲
                                └── PUTs from app on upload                └── GETs from browsers
 ```
 
 - The app container exposes only port **80** internally; the host port (default `8080`) is set by `PORT`.
-- Image bytes never live in the container or in MariaDB — only the R2 object key + metadata.
+- Image bytes never live in the container or in MariaDB — only the object-storage key + metadata.
 - `docker/docker-compose.yml` does **not** include a database service — you point the app at an existing one via `DB_HOST`.
 - `docker/docker-compose-bundle.yml` is the all-in-one alternative: it adds a local **MariaDB** container with a persistent volume.
 
@@ -99,7 +101,7 @@ ghcr.io/ivancarlosti/socialtokenizator:latest
 Prerequisites:
 
 - Linux host with **Docker** + **Docker Compose v2.24+** (needed for the optional `.env` entry in `env_file`).
-- A Cloudflare account (free tier is enough) with R2 enabled.
+- A Cloudflare account (free tier is enough) with R2 enabled, **or** an AWS account with an S3 bucket.
 - A reverse proxy in front of the app for HTTPS (recommended).
 
 Steps:
@@ -110,7 +112,7 @@ git clone https://github.com/ivancarlosti/socialtokenizator.git
 cd socialtokenizator/docker
 
 # 2. Configure (optional — .env.example already provides the defaults;
-#    copy it to .env to override credentials, R2 keys, AUTH_METHOD, etc.)
+#    copy it to .env to override credentials, storage keys, AUTH_METHOD, etc.)
 cp .env.example .env
 $EDITOR .env
 
@@ -125,7 +127,7 @@ docker compose up -d
 
 Visit `http://<host>:8080` (or your proxied domain). On first boot the app waits for the database to be reachable, runs migrations, then starts serving.
 
-`docker-compose.yml` reads `.env.example` first and your `.env` second, so the stack boots with the documented defaults even if you never create a `.env` — a `.env` is only needed to override values (credentials, R2 keys, auth).
+`docker-compose.yml` reads `.env.example` first and your `.env` second, so the stack boots with the documented defaults even if you never create a `.env` — a `.env` is only needed to override values (credentials, storage keys, auth).
 
 ### Bundled MariaDB (all-in-one)
 
@@ -133,7 +135,7 @@ No external database? Use `docker-compose-bundle.yml` instead of `docker-compose
 
 ```bash
 cd socialtokenizator/docker
-cp .env.example .env          # set DB_PASSWORD, DB_ROOT_PASSWORD, R2 keys, AUTH_METHOD…
+cp .env.example .env          # set DB_PASSWORD, DB_ROOT_PASSWORD, storage keys, AUTH_METHOD…
 docker compose -f docker-compose-bundle.yml pull
 docker compose -f docker-compose-bundle.yml up -d
 ```
@@ -167,12 +169,20 @@ All variables live in `/docker/.env`. The documented template is `/docker/.env.e
 | `TRUSTED_PROXIES` | Optional comma-separated proxy IPs/CIDRs; takes precedence over `TRUSTED_PROXY_HOPS` |
 | `DB_HOST` … `DB_PASSWORD` | Database connection — point these at your external MariaDB/MySQL server (with `docker-compose-bundle.yml`, `DB_HOST` is pinned to `mariadb` and the rest also bootstrap the bundled database) |
 | `DB_ROOT_PASSWORD` | Root password of the bundled MariaDB (`docker-compose-bundle.yml` only) |
-| `FILESYSTEM_DISK` | Always `r2` for production |
-| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | R2 API token credentials |
-| `R2_BUCKET` | Bucket name |
+| `FILESYSTEM_DISK` | Object-storage backend: `r2` (Cloudflare R2, default) or `s3` (AWS S3) |
+| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | R2 API token credentials (when `FILESYSTEM_DISK=r2`) |
+| `R2_BUCKET` | R2 bucket name |
 | `R2_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` |
-| `R2_PUBLIC_URL` | Public read URL for the bucket (custom domain or `r2.dev`) |
+| `R2_PUBLIC_URL` | Public read URL for the R2 bucket (custom domain or `r2.dev`) |
 | `R2_REGION` | Always `auto` for R2 |
+| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | AWS IAM credentials (when `FILESYSTEM_DISK=s3`) |
+| `AWS_SESSION_TOKEN` | Optional session token for temporary STS credentials |
+| `AWS_BUCKET` | S3 bucket name |
+| `AWS_DEFAULT_REGION` | S3 bucket region (e.g. `us-east-1`) |
+| `AWS_ENDPOINT` | Optional custom S3 endpoint (LocalStack, MinIO, VPC endpoint); leave empty for AWS |
+| `AWS_URL` | Optional public read URL (CloudFront/CDN/custom domain); falls back to the S3 object URL |
+| `AWS_USE_PATH_STYLE_ENDPOINT` | `true` for path-style URLs (LocalStack/MinIO), `false` for standard AWS virtual-hosted style |
+| `AWS_ACL` | Leave empty for buckets with ACLs disabled (AWS default); set `public-read` for legacy ACL-based public buckets |
 | `AUTH_METHOD` | `account` or `keycloak` (defaults to `account`) — see [Authentication modes](#authentication-modes) |
 | `ACCOUNT_LOGIN` / `ACCOUNT_PASSWORD` | Comma-separated, index-aligned email/password lists for multiple users (only when `AUTH_METHOD=account`) |
 | `RECAPTCHA_CLIENTID` / `RECAPTCHA_CLIENTSECRET` | Google reCAPTCHA v2 keys (only when `AUTH_METHOD=account`) |
@@ -185,7 +195,14 @@ After changing `.env`, restart: `docker compose up -d` (Compose recreates the co
 
 ---
 
-## Cloudflare R2 setup
+## Object storage setup
+
+Choose the backend with `FILESYSTEM_DISK` in `docker/.env`:
+
+- `FILESYSTEM_DISK=r2` — Cloudflare R2 (default, existing deployments).
+- `FILESYSTEM_DISK=s3` — AWS S3.
+
+### Cloudflare R2 setup
 
 1. **Create an R2 bucket**
    - Cloudflare dashboard → **R2** → **Create bucket** → name it (e.g. `socialtokenizator`).
@@ -219,6 +236,36 @@ After changing `.env`, restart: `docker compose up -d` (Compose recreates the co
 
 6. **Verify**
    - After restart, upload an image (admin mode) and visit the image's detail page. The `<img src>` should resolve to `R2_PUBLIC_URL/images/<uuid>.<ext>` and load successfully.
+
+### AWS S3 setup
+
+1. **Create an S3 bucket**
+   - In the AWS console, create a bucket in your preferred region and set `AWS_BUCKET` and `AWS_DEFAULT_REGION`.
+
+2. **Create IAM credentials**
+   - Create an IAM user/role with access to the bucket using `s3:PutObject`, `s3:GetObject`, and `s3:DeleteObject` (and `s3:ListBucket` if needed), then set `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Add `AWS_SESSION_TOKEN` only for temporary credentials.
+
+3. **Allow public reads**
+   - **Recommended (ACLs disabled, the AWS default):** keep `AWS_ACL=` empty and grant public read through a bucket policy or serve the bucket through CloudFront (`AWS_URL=https://<distribution-domain>`).
+   - **Legacy bucket ACLs:** if your bucket has ACLs enabled and you want objects to be public via `public-read`, set `AWS_ACL=public-read` and configure a public-read bucket policy / unblock public access as needed.
+
+4. **Select S3 and restart**
+   ```env
+   FILESYSTEM_DISK=s3
+   AWS_ACCESS_KEY_ID=...
+   AWS_SECRET_ACCESS_KEY=...
+   AWS_BUCKET=socialtokenizator
+   AWS_DEFAULT_REGION=us-east-1
+   # Optional: CloudFront/custom domain public URL. Leave empty to use
+   # https://<bucket>.s3.<region>.amazonaws.com
+   AWS_URL=
+   ```
+   Then run `docker compose up -d`.
+
+   For S3-compatible services (LocalStack, MinIO), also set `AWS_ENDPOINT` and `AWS_USE_PATH_STYLE_ENDPOINT=true`.
+
+5. **Verify**
+   - Upload an image in admin mode and confirm the displayed URL resolves to `<AWS_URL or S3 endpoint>/images/<uuid>.<ext>` and loads in the browser.
 
 ---
 
@@ -507,7 +554,7 @@ Posts created through the API are automatically attributed to the user who owns 
 
 ### Image by URL
 
-Both the REST API and the admin **Upload** page support posting an image by URL. Instead of uploading a file, you can paste a public image URL — the server downloads it, validates it, and stores it in R2 (same as a file upload). This avoids hotlinking and keeps all images self-hosted.
+Both the REST API and the admin **Upload** page support posting an image by URL. Instead of uploading a file, you can paste a public image URL — the server downloads it, validates it, and stores it in the configured R2/S3 bucket (same as a file upload). This avoids hotlinking and keeps all images self-hosted.
 
 ---
 
@@ -609,7 +656,7 @@ PHP-FPM, nginx, and the entrypoint script all stream to the container's stdout/s
   docker compose -f docker-compose-bundle.yml exec mariadb \
       sh -c 'exec mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' > backup.sql
   ```
-- **Images** — they live in R2; use Cloudflare R2's lifecycle / replication tools, or `rclone` against the S3 endpoint, depending on your retention plan.
+- **Images** — they live in Cloudflare R2 or AWS S3; use your provider's lifecycle / replication tools, or `rclone` against the S3-compatible endpoint, depending on your retention plan.
 
 ### Verifying social-share previews
 
@@ -630,8 +677,8 @@ Both tools should show the image and description from your image detail page.
 | `SQLSTATE[HY000] [2002]` | Database never became reachable. Check `DB_HOST`, `DB_PORT`, `DB_USERNAME`, and `DB_PASSWORD` in your `.env` (with the bundle, check `docker compose -f docker-compose-bundle.yml logs mariadb`). |
 | `port is already allocated` on start | The other compose variant is already running. Stop it, or set a different `PORT`. |
 | Bundled database empty after `docker compose down -v` | `-v` removes the `mariadb-data` volume. Drop `-v` to keep data across restarts. |
-| Images return `403` from R2 | Bucket public access not configured. Either enable the `r2.dev` URL or attach a custom domain. Re-check `R2_PUBLIC_URL`. |
-| Images upload but display broken | `R2_PUBLIC_URL` mismatch with where the bucket is actually served. Open the image in a new tab — the URL should load directly. |
+| Images return `403` from R2/S3 | Bucket public access not configured. For R2 enable the `r2.dev` URL or attach a custom domain and re-check `R2_PUBLIC_URL`; for S3 add a public-read bucket policy or CloudFront and re-check `AWS_URL`/`AWS_ACL`. |
+| Images upload but display broken | Public URL mismatch (`R2_PUBLIC_URL` or `AWS_URL`). Open the image in a new tab — the URL should load directly. Also verify the IAM policy allows `s3:GetObject`/public reads. |
 | OG/Twitter previews stale | Social platforms cache aggressively. Use the *Sharing Debugger* / *Card Validator* and click "scrape again". |
 | Login at `/auth/login` returns 404 | `AUTH_METHOD` is not set to `account`, or the container hasn't been restarted after editing `.env`. |
 | Login refused with "must add this user first" | The email is not yet in **Admin → Settings → Users**. Add it there (or sign in with the first account before adding more). |

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ObjectStorage;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
@@ -49,10 +50,8 @@ class Setting extends Model
         Cache::forget(self::CACHE_KEY);
     }
 
-    public static function publicUrl(?string $r2Key): ?string
+    public static function publicUrl(?string $key): ?string
     {
-        if (! $r2Key) return null;
-        $base = rtrim((string) config('filesystems.disks.r2.url'), '/');
-        return $base.'/'.ltrim($r2Key, '/');
+        return ObjectStorage::url($key);
     }
 }
