@@ -123,7 +123,21 @@ class GenerateController extends Controller
      */
     public static function defaultPrompt(): string
     {
-        return <<<'PROMPT'
+        $languageLines = [];
+        $headlineLines = [];
+        $descriptionLines = [];
+
+        foreach (\App\Support\Locales::supported() as $code => $info) {
+            $languageLines[] = "- \"{$code}\" — {$info['english']}";
+            $headlineLines[] = "        \"{$code}\": \"Headline in {$info['english']}\"";
+            $descriptionLines[] = "        \"{$code}\": \"Description paragraphs in {$info['english']}\"";
+        }
+
+        $languageList = implode("\n", $languageLines);
+        $headlines = implode(",\n", $headlineLines);
+        $descriptions = implode(",\n", $descriptionLines);
+
+        return <<<PROMPT
 **Role and Objective**
 You are an expert Social Media Manager and PR Copywriter. Your task is to analyze a provided Press Release or News article and transform it into a short, highly engaging post suitable for a broad audience.
 
@@ -137,10 +151,8 @@ For the Press Release or News article provided, you must generate:
 3. **Tags:** 3 to 8 relevant tags (lowercase, short phrases) for categorizing the post.
 
 **Language Requirements**
-You must provide the complete output in all three of the following languages:
-- "en_US" — English (US)
-- "pt_BR" — Portuguese (Brazil)
-- "es_MX" — Spanish (Mexico)
+You must provide the complete output in all of the following languages:
+{$languageList}
 
 **Strict Privacy Constraints**
 - **NO CONTACT DATA:** You must strictly filter out and completely omit any personal data, email addresses, phone numbers, or contact information related to the PR contact, the author, or the PR company that shared the news.
@@ -151,14 +163,10 @@ You MUST respond with ONLY a valid JSON object. No markdown, no code fences, no 
 
 {
     "headlines": {
-        "en_US": "English headline here",
-        "pt_BR": "Portuguese headline here",
-        "es_MX": "Spanish headline here"
+{$headlines}
     },
     "descriptions": {
-        "en_US": "English description paragraphs here",
-        "pt_BR": "Portuguese description paragraphs here",
-        "es_MX": "Spanish description paragraphs here"
+{$descriptions}
     },
     "tags": "tag1, tag2, tag3, tag4"
 }

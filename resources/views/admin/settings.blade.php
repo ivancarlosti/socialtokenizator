@@ -136,6 +136,35 @@
                         <option value="{{ $code }}" @selected($code === $defaultLocale)>{{ $info['name'] }}</option>
                     @endforeach
                 </select>
+                <p class="mt-1 text-xs text-muted">{{ __('messages.settings_default_locale_help') }}</p>
+            </div>
+
+            {{-- Domain => default language mappings --}}
+            <div>
+                <label class="block text-sm text-muted mb-1">{{ __('messages.settings_domain_locales') }}</label>
+                <p class="mt-1 text-xs text-muted mb-2">{{ __('messages.settings_domain_locales_help') }}</p>
+                @php $domainRows = old('domains', $domainMappings); @endphp
+                <div id="domain-mappings" class="space-y-2">
+                    @foreach($domainRows as $i => $row)
+                        <div class="domain-row flex flex-wrap items-center gap-2">
+                            <input type="text" name="domains[{{ $i }}][domain]"
+                                   value="{{ old("domains.{$i}.domain", $row['domain'] ?? '') }}"
+                                   placeholder="example.com or *.example.com" maxlength="255"
+                                   class="flex-1 min-w-48 bg-input border border-input-border rounded px-3 py-2 text-sm text-copy font-mono">
+                            <select name="domains[{{ $i }}][locale]"
+                                    class="bg-input border border-input-border rounded px-3 py-2 text-sm text-copy">
+                                @foreach($locales as $code => $info)
+                                    <option value="{{ $code }}" @selected(($row['locale'] ?? '') === $code)>{{ $info['name'] }} ({{ $code }})</option>
+                                @endforeach
+                            </select>
+                            <button type="button" class="remove-domain text-xs text-red-400 px-2" title="{{ __('messages.remove') }}">×</button>
+                        </div>
+                    @endforeach
+                </div>
+                <button type="button" id="add-domain"
+                        class="mt-2 text-xs bg-input border border-input-border rounded px-2 py-1 text-copy hover:border-card-border-hover">
+                    {{ __('messages.settings_domain_add') }}
+                </button>
             </div>
 
             {{-- Posts per page --}}
@@ -484,6 +513,12 @@
         {{-- TAB: Artificial Intelligence --}}
         {{-- ============================================ --}}
         <div class="tab-panel hidden bg-card border border-card-border rounded p-5 space-y-6" data-tab="ai" role="tabpanel">
+            <div class="border-b border-card-border pb-4">
+                <a href="{{ route('admin.translate.batch.index') }}" class="text-sm text-accent">
+                    {{ __('messages.batch_translate_title') }} →
+                </a>
+                <p class="mt-1 text-xs text-muted">{{ __('messages.batch_translate_intro') }}</p>
+            </div>
             <div>
                 <label class="block text-sm text-muted mb-1">{{ __('messages.settings_ai_generate_prompt') }}</label>
                 <p class="text-xs text-muted mb-2">{{ __('messages.settings_ai_generate_prompt_help') }}</p>
@@ -876,6 +911,69 @@
                     }, 5000);
                 });
             });
+        })();
+    </script>
+
+    {{-- Domain mappings rows --}}
+    <script>
+        (function () {
+            const wrap = document.getElementById('domain-mappings');
+            const addBtn = document.getElementById('add-domain');
+            if (!wrap || !addBtn) return;
+
+            const locales = @json($locales);
+            let nextIndex = {{ count($domainRows) }};
+
+            function buildRow(domain, locale) {
+                const row = document.createElement('div');
+                row.className = 'domain-row flex flex-wrap items-center gap-2';
+
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.name = `domains[${nextIndex}][domain]`;
+                input.value = domain || '';
+                input.placeholder = 'example.com or *.example.com';
+                input.maxLength = 255;
+                input.className = 'flex-1 min-w-48 bg-input border border-input-border rounded px-3 py-2 text-sm text-copy font-mono';
+
+                const select = document.createElement('select');
+                select.name = `domains[${nextIndex}][locale]`;
+                select.className = 'bg-input border border-input-border rounded px-3 py-2 text-sm text-copy';
+                for (const [code, info] of Object.entries(locales)) {
+                    const option = document.createElement('option');
+                    option.value = code;
+                    option.textContent = `${info.name} (${code})`;
+                    if (code === locale) option.selected = true;
+                    select.appendChild(option);
+                }
+
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'remove-domain text-xs text-red-400 px-2';
+                remove.textContent = '×';
+                remove.title = @json(__('messages.remove'));
+
+                row.append(input, select, remove);
+                nextIndex++;
+                return row;
+            }
+
+            addBtn.addEventListener('click', function () {
+                wrap.appendChild(buildRow('', @json($defaultLocale)));
+            });
+
+            wrap.addEventListener('click', function (e) {
+                const btn = e.target.closest('.remove-domain');
+                if (btn) {
+                    const row = btn.closest('.domain-row');
+                    if (row) row.remove();
+                }
+            });
+
+            // Start with one empty row when there are no rules yet.
+            if (wrap.children.length === 0) {
+                wrap.appendChild(buildRow('', @json($defaultLocale)));
+            }
         })();
     </script>
 

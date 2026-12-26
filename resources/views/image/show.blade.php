@@ -10,8 +10,8 @@
         ? $siteTitle . ' — ' . $headline
         : $siteTitle;
 
-    // OG meta uses default locale for consistency
-    $defaultLocale = \App\Models\Setting::get('default_locale', 'en');
+    // OG meta uses the domain/global default locale for consistency
+    $defaultLocale = \App\Support\Locales::defaultForRequest(request());
     $ogHeadline = $image->getHeadline($defaultLocale);
     $ogDesc = $image->getDescription($defaultLocale)
         ?: __('messages.shared_via', ['app' => $siteTitle]);

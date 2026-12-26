@@ -19,16 +19,10 @@ class FeedController extends Controller
         $lang = trim((string) $request->query('lang', ''));
 
         if ($lang !== '' && Locales::isSupported($lang)) {
-            return $lang;
+            return Locales::normalize($lang);
         }
 
-        try {
-            $default = (string) Setting::get('default_locale', config('app.locale', 'pt_BR'));
-        } catch (\Throwable) {
-            $default = (string) config('app.locale', 'pt_BR');
-        }
-
-        return Locales::isSupported($default) ? $default : 'pt_BR';
+        return Locales::defaultForRequest($request);
     }
 
     /**
@@ -41,7 +35,7 @@ class FeedController extends Controller
         $limit = max(1, min(100, (int) Setting::get('feed_posts_count', 10)));
 
         // Build locale column suffixes (e.g. en_US, pt_BR)
-        $localeSuffix = str_replace('-', '_', $locale);
+        $localeSuffix = Locales::columnSuffix($locale);
 
         $query = Image::query()->with(['categories', 'tags', 'author']);
 

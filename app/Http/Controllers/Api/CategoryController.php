@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Support\Locales;
 use Illuminate\Http\JsonResponse;
 
 class CategoryController extends Controller
@@ -16,13 +17,17 @@ class CategoryController extends Controller
         $categories = Category::orderBy('handle')->get();
 
         return response()->json([
-            'data' => $categories->map(fn (Category $c) => [
-                'id'         => $c->id,
-                'handle'     => $c->handle,
-                'name_en_US' => $c->name_en_US,
-                'name_es_MX' => $c->name_es_MX,
-                'name_pt_BR' => $c->name_pt_BR,
-            ])->values(),
+            'data' => $categories->map(function (Category $c) {
+                $row = [
+                    'id'     => $c->id,
+                    'handle' => $c->handle,
+                ];
+                foreach (Locales::codes() as $locale) {
+                    $col = Locales::categoryNameColumn($locale);
+                    $row[$col] = $c->getAttribute($col);
+                }
+                return $row;
+            })->values(),
         ]);
     }
 }

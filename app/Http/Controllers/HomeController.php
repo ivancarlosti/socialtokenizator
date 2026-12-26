@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Image;
 use App\Models\Setting;
+use App\Support\Locales;
 use Illuminate\Http\Request;
 
 class HomeController extends Controller
@@ -50,15 +51,19 @@ class HomeController extends Controller
 
         if ($q !== '') {
             $query->where(function ($w) use ($q) {
-                $w->where('description_en_US', 'like', '%'.$q.'%')
-                  ->orWhere('description_es_MX', 'like', '%'.$q.'%')
-                  ->orWhere('description_pt_BR', 'like', '%'.$q.'%')
-                  ->orWhere('headline_en_US', 'like', '%'.$q.'%')
-                  ->orWhere('headline_es_MX', 'like', '%'.$q.'%')
-                  ->orWhere('headline_pt_BR', 'like', '%'.$q.'%')
-                  ->orWhereHas('tags', function ($t) use ($q) {
-                      $t->where('name', \App\Models\Tag::normalize($q));
-                  });
+                $locales = Locales::codes();
+                $first = array_shift($locales);
+                if ($first !== null) {
+                    $w->where(Locales::descriptionColumn($first), 'like', '%'.$q.'%')
+                      ->orWhere(Locales::headlineColumn($first), 'like', '%'.$q.'%');
+                }
+                foreach ($locales as $locale) {
+                    $w->orWhere(Locales::descriptionColumn($locale), 'like', '%'.$q.'%')
+                      ->orWhere(Locales::headlineColumn($locale), 'like', '%'.$q.'%');
+                }
+                $w->orWhereHas('tags', function ($t) use ($q) {
+                    $t->where('name', \App\Models\Tag::normalize($q));
+                });
             });
         }
 

@@ -57,15 +57,15 @@ class WebStandardsController extends Controller
             $locales = Locales::supported();
             $lines = [];
 
-            $lines[] = '# ' . (Setting::get('site_title_' . config('app.locale')) ?: config('app.name'));
+            $lines[] = '# ' . (Setting::get('site_title_' . Locales::default()) ?: config('app.name'));
             $lines[] = '';
 
             foreach ($images as $image) {
                 $url = route('image.show', ['slug' => $image->short_id]);
 
                 foreach ($locales as $code => $info) {
-                    $headline = $image->getHeadline($code);
-                    $description = $image->getDescription($code);
+                    $headline = $image->getRawHeadline($code);
+                    $description = $image->getRawDescription($code);
 
                     if (! $headline && ! $description) {
                         continue;
@@ -100,15 +100,15 @@ class WebStandardsController extends Controller
             $locales = Locales::supported();
             $lines = [];
 
-            $lines[] = '# ' . (Setting::get('site_title_' . config('app.locale')) ?: config('app.name')) . ' — Full Content';
+            $lines[] = '# ' . (Setting::get('site_title_' . Locales::default()) ?: config('app.name')) . ' — Full Content';
             $lines[] = '';
 
             foreach ($images as $image) {
                 $url = route('image.show', ['slug' => $image->short_id]);
 
                 foreach ($locales as $code => $info) {
-                    $headline = $image->getHeadline($code);
-                    $description = $image->getDescription($code);
+                    $headline = $image->getRawHeadline($code);
+                    $description = $image->getRawDescription($code);
 
                     if (! $headline && ! $description) {
                         continue;
@@ -197,7 +197,7 @@ class WebStandardsController extends Controller
      */
     public function manifest(): Response
     {
-        $locale = Locales::default();
+        $locale = Locales::defaultForRequest(request());
         $siteTitle = Setting::get('site_title_' . $locale) ?: config('app.name');
 
         $icons = [];

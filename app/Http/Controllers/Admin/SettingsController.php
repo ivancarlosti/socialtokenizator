@@ -50,7 +50,8 @@ class SettingsController extends Controller
             'twitterSite'      => Setting::get('twitter_site', ''),
             'themeColorLight'  => Setting::get('theme_color_light', '#f9fafb'),
             'themeColorDark'   => Setting::get('theme_color_dark', '#111827'),
-            'defaultLocale'    => Setting::get('default_locale', config('app.locale')),
+            'defaultLocale'    => Locales::default(),
+            'domainMappings'   => Locales::domainMappings(),
             'defaultTheme'     => Setting::get('default_theme', 'dark'),
             'postsPerPage'     => Setting::get('posts_per_page', '12'),
             'feedPostsCount'   => Setting::get('feed_posts_count', '10'),
@@ -110,6 +111,9 @@ class SettingsController extends Controller
             'theme_color_light'     => ['nullable', 'string', 'max:7', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'theme_color_dark'      => ['nullable', 'string', 'max:7', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'default_locale'        => ['required', 'string', 'in:'.implode(',', $supportedLocales)],
+            'domains'               => ['nullable', 'array'],
+            'domains.*.domain'      => ['nullable', 'string', 'max:255'],
+            'domains.*.locale'      => ['nullable', 'string', 'in:'.implode(',', $supportedLocales)],
             'posts_per_page'        => ['required', 'integer', 'min:1', 'max:100'],
             'feed_posts_count'      => ['required', 'integer', 'min:1', 'max:100'],
             'post_path_prefix'      => ['nullable', 'string', 'max:16', 'regex:/^[a-z0-9_-]+$/'],
@@ -222,6 +226,42 @@ class SettingsController extends Controller
         }
 
         Setting::put('default_locale', $validated['default_locale']);
+
+        // Domain => default language mappings
+        $domainMappings = [];
+        foreach ((array) $request->input('domains', []) as $index => $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $rawDomain = trim((string) ($row['domain'] ?? ''));
+            $rawLocale = trim((string) ($row['locale'] ?? ''));
+            if ($rawDomain === '' && $rawLocale === '') {
+                continue;
+            }
+            if ($rawDomain === '' || ! Locales::isValidDomain($rawDomain)) {
+                throw ValidationException::withMessages([
+                    "domains.{$index}.domain" => [__('messages.settings_domain_invalid', ['domain' => $rawDomain])],
+                ]);
+            }
+            $locale = Locales::normalize($rawLocale);
+            if ($locale === null) {
+                throw ValidationException::withMessages([
+                    "domains.{$index}.locale" => [__('messages.settings_domain_locale_invalid')],
+                ]);
+            }
+            $domain = Locales::normalizeDomain($rawDomain);
+            $domainMappings[$domain] = $locale;
+        }
+        if ($domainMappings !== []) {
+            $rows = [];
+            foreach ($domainMappings as $domain => $locale) {
+                $rows[] = ['domain' => $domain, 'locale' => $locale];
+            }
+            Setting::put('domain_locales', json_encode($rows, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        } else {
+            Setting::forget('domain_locales');
+        }
+
         Setting::put('default_theme', $validated['default_theme']);
         Setting::put('posts_per_page', (string) $validated['posts_per_page']);
         Setting::put('feed_posts_count', (string) $validated['feed_posts_count']);

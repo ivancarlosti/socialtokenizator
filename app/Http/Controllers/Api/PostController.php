@@ -10,6 +10,7 @@ use App\Models\Tag;
 use App\Rules\ImageFile;
 use App\Support\ImageMime;
 use App\Support\ImageUrlDownloader;
+use App\Support\Locales;
 use App\Support\ObjectStorage;
 use App\Support\OgImageProcessor;
 use Illuminate\Http\JsonResponse;
@@ -28,19 +29,13 @@ class PostController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
-            $validated = $request->validate([
+            $validated = $request->validate(array_merge([
                 'image'     => ['required_without:image_url', 'file', new ImageFile(['jpeg', 'png', 'webp', 'gif', 'avif']), 'max:32768'],
                 'image_url' => ['nullable', 'required_without:image', 'string', 'url:http,https', 'max:2048'],
-                'headline_en_US' => ['nullable', 'string', 'max:300'],
-                'headline_es_MX' => ['nullable', 'string', 'max:300'],
-                'headline_pt_BR' => ['nullable', 'string', 'max:300'],
-                'description_en_US' => ['nullable', 'string', 'max:20000'],
-                'description_es_MX' => ['nullable', 'string', 'max:20000'],
-                'description_pt_BR' => ['nullable', 'string', 'max:20000'],
                 'categories' => ['nullable', 'string'],
                 'tags' => ['nullable', 'string', 'max:500'],
                 'sources' => ['nullable', 'json'],
-            ]);
+            ], $this->localizedRules()));
         } catch (ValidationException $e) {
             return response()->json([
                 'error' => 'Validation failed.',
@@ -76,7 +71,7 @@ class PostController extends Controller
         }
 
         $image = DB::transaction(function () use ($imageMeta, $validated, $request) {
-            $image = Image::create([
+            $image = Image::create(array_merge([
                 'uuid'              => $imageMeta['uuid'],
                 'author_id'         => $request->user()?->id,
                 'r2_key'            => $imageMeta['r2_key'],
@@ -84,13 +79,7 @@ class PostController extends Controller
                 'mime_type'         => $imageMeta['mime_type'],
                 'width'             => $imageMeta['width'],
                 'height'            => $imageMeta['height'],
-                'headline_en_US' => $validated['headline_en_US'] ?? null,
-                'headline_es_MX' => $validated['headline_es_MX'] ?? null,
-                'headline_pt_BR' => $validated['headline_pt_BR'] ?? null,
-                'description_en_US' => $validated['description_en_US'] ?? null,
-                'description_es_MX' => $validated['description_es_MX'] ?? null,
-                'description_pt_BR' => $validated['description_pt_BR'] ?? null,
-            ]);
+            ], $this->localizedValues($validated)));
 
             // Sync categories — accept comma-separated handles or IDs
             $categoryInput = trim((string) ($validated['categories'] ?? ''));
@@ -180,15 +169,19 @@ class PostController extends Controller
         $search = trim((string) $request->query('search', ''));
         if ($search !== '') {
             $query->where(function ($w) use ($search) {
-                $w->where('headline_en_US', 'like', '%' . $search . '%')
-                    ->orWhere('headline_es_MX', 'like', '%' . $search . '%')
-                    ->orWhere('headline_pt_BR', 'like', '%' . $search . '%')
-                    ->orWhere('description_en_US', 'like', '%' . $search . '%')
-                    ->orWhere('description_es_MX', 'like', '%' . $search . '%')
-                    ->orWhere('description_pt_BR', 'like', '%' . $search . '%')
-                    ->orWhereHas('tags', function ($t) use ($search) {
-                        $t->where('name', Tag::normalize($search));
-                    });
+                $locales = Locales::codes();
+                $first = array_shift($locales);
+                if ($first !== null) {
+                    $w->where(Locales::headlineColumn($first), 'like', '%' . $search . '%')
+                      ->orWhere(Locales::descriptionColumn($first), 'like', '%' . $search . '%');
+                }
+                foreach ($locales as $locale) {
+                    $w->orWhere(Locales::headlineColumn($locale), 'like', '%' . $search . '%')
+                      ->orWhere(Locales::descriptionColumn($locale), 'like', '%' . $search . '%');
+                }
+                $w->orWhereHas('tags', function ($t) use ($search) {
+                    $t->where('name', Tag::normalize($search));
+                });
             });
         }
 
@@ -280,19 +273,13 @@ class PostController extends Controller
         }
 
         try {
-            $validated = $request->validate([
+            $validated = $request->validate(array_merge([
                 'image'     => ['nullable', 'file', new ImageFile(['jpeg', 'png', 'webp', 'gif', 'avif']), 'max:32768'],
                 'image_url' => ['nullable', 'string', 'url:http,https', 'max:2048'],
-                'headline_en_US' => ['nullable', 'string', 'max:300'],
-                'headline_es_MX' => ['nullable', 'string', 'max:300'],
-                'headline_pt_BR' => ['nullable', 'string', 'max:300'],
-                'description_en_US' => ['nullable', 'string', 'max:20000'],
-                'description_es_MX' => ['nullable', 'string', 'max:20000'],
-                'description_pt_BR' => ['nullable', 'string', 'max:20000'],
                 'categories' => ['nullable', 'string'],
                 'tags' => ['nullable', 'string', 'max:500'],
                 'sources' => ['nullable', 'json'],
-            ]);
+            ], $this->localizedRules()));
         } catch (ValidationException $e) {
             return response()->json([
                 'error' => 'Validation failed.',
@@ -353,14 +340,17 @@ class PostController extends Controller
             }
 
             // ── Metadata update ──
-            $image->update(array_filter([
-                'headline_en_US' => $validated['headline_en_US'] ?? null,
-                'headline_es_MX' => $validated['headline_es_MX'] ?? null,
-                'headline_pt_BR' => $validated['headline_pt_BR'] ?? null,
-                'description_en_US' => $validated['description_en_US'] ?? null,
-                'description_es_MX' => $validated['description_es_MX'] ?? null,
-                'description_pt_BR' => $validated['description_pt_BR'] ?? null,
-            ], fn ($v) => $v !== null));
+            $localized = [];
+            foreach (Locales::codes() as $locale) {
+                foreach ([Locales::headlineColumn($locale), Locales::descriptionColumn($locale)] as $col) {
+                    if (array_key_exists($col, $validated) && $validated[$col] !== null) {
+                        $localized[$col] = $validated[$col];
+                    }
+                }
+            }
+            if ($localized) {
+                $image->update($localized);
+            }
 
             // Sync categories
             $categoryInput = trim((string) ($validated['categories'] ?? ''));
@@ -428,7 +418,7 @@ class PostController extends Controller
      */
     private function formatPost(Image $image): array
     {
-        return [
+        $data = [
             'uuid' => $image->uuid,
             'public_url' => $image->public_url,
             'og_image_url' => $image->og_image_url,
@@ -440,33 +430,44 @@ class PostController extends Controller
             'mime_type' => $image->mime_type,
             'width' => $image->width,
             'height' => $image->height,
-            'headline_en_US' => $image->headline_en_US,
-            'headline_es_MX' => $image->headline_es_MX,
-            'headline_pt_BR' => $image->headline_pt_BR,
-            'description_en_US' => $image->description_en_US,
-            'description_es_MX' => $image->description_es_MX,
-            'description_pt_BR' => $image->description_pt_BR,
-            'categories' => $image->categories->map(fn (Category $c) => [
+        ];
+
+        foreach (Locales::codes() as $locale) {
+            $headlineCol = Locales::headlineColumn($locale);
+            $descriptionCol = Locales::descriptionColumn($locale);
+            $data[$headlineCol] = $image->getAttribute($headlineCol);
+            $data[$descriptionCol] = $image->getAttribute($descriptionCol);
+        }
+
+        $data['categories'] = $image->categories->map(function (Category $c) {
+            $row = [
                 'id' => $c->id,
                 'handle' => $c->handle,
-                'name_en_US' => $c->name_en_US,
-                'name_es_MX' => $c->name_es_MX,
-                'name_pt_BR' => $c->name_pt_BR,
-            ])->values(),
-            'tags' => $image->tags->map(fn (Tag $t) => [
-                'id' => $t->id,
-                'name' => $t->name,
-            ])->values(),
-            'sources' => $image->sources->map(fn (Source $s) => [
-                'id' => $s->id,
-                'label' => $s->label,
-                'url' => $s->url,
-                'position' => $s->position,
-            ])->values(),
-            'created_at' => $image->created_at->toIso8601String(),
-            'updated_at' => $image->updated_at->toIso8601String(),
-            'published_at' => $image->created_at->toIso8601String(),
-        ];
+            ];
+            foreach (Locales::codes() as $locale) {
+                $col = Locales::categoryNameColumn($locale);
+                $row[$col] = $c->getAttribute($col);
+            }
+            return $row;
+        })->values();
+
+        $data['tags'] = $image->tags->map(fn (Tag $t) => [
+            'id' => $t->id,
+            'name' => $t->name,
+        ])->values();
+
+        $data['sources'] = $image->sources->map(fn (Source $s) => [
+            'id' => $s->id,
+            'label' => $s->label,
+            'url' => $s->url,
+            'position' => $s->position,
+        ])->values();
+
+        $data['created_at'] = $image->created_at->toIso8601String();
+        $data['updated_at'] = $image->updated_at->toIso8601String();
+        $data['published_at'] = $image->created_at->toIso8601String();
+
+        return $data;
     }
 
     private function generateOgThumbnail(Image $image): void
@@ -475,6 +476,28 @@ class PostController extends Controller
         if ($key !== null) {
             $image->update(['og_image_key' => $key]);
         }
+    }
+
+    private function localizedRules(): array
+    {
+        $rules = [];
+        foreach (Locales::codes() as $locale) {
+            $rules[Locales::headlineColumn($locale)] = ['nullable', 'string', 'max:300'];
+            $rules[Locales::descriptionColumn($locale)] = ['nullable', 'string', 'max:20000'];
+        }
+        return $rules;
+    }
+
+    private function localizedValues(array $validated): array
+    {
+        $values = [];
+        foreach (Locales::codes() as $locale) {
+            $headlineCol = Locales::headlineColumn($locale);
+            $descriptionCol = Locales::descriptionColumn($locale);
+            $values[$headlineCol] = $validated[$headlineCol] ?? null;
+            $values[$descriptionCol] = $validated[$descriptionCol] ?? null;
+        }
+        return $values;
     }
 
     /**

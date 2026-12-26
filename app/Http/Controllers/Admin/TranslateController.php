@@ -3,73 +3,46 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AiTranslator;
+use App\Support\Locales;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\Rule;
 
 class TranslateController extends Controller
 {
-    public function translate(Request $request): JsonResponse
+    public function translate(Request $request, AiTranslator $translator): JsonResponse
     {
+        $normalized = Locales::normalize((string) $request->input('target_locale', ''));
+        if ($normalized !== null) {
+            $request->merge(['target_locale' => $normalized]);
+        }
+        $source = Locales::normalize((string) $request->input('source_locale', ''));
+        if ($source !== null) {
+            $request->merge(['source_locale' => $source]);
+        }
+
         $validated = $request->validate([
             'text'          => ['required', 'string', 'max:20000'],
-            'target_locale' => ['required', 'string', 'in:en_US,es_MX,pt_BR'],
+            'target_locale' => ['required', 'string', Rule::in(Locales::codes())],
+            'source_locale' => ['nullable', 'string', Rule::in(Locales::codes())],
         ]);
 
-        $apiKey = config('services.ai.api_key');
-        $apiUrl = config('services.ai.api_url');
-        $model  = config('services.ai.model');
-
-        if (! $apiKey || ! $apiUrl || ! $model) {
+        if (! AiTranslator::configured()) {
             return response()->json([
-                'error' => 'AI translation is not configured. Set AI_API_KEY, AI_API_URL, and AI_MODEL in .env.',
+                'error' => AiTranslator::NOT_CONFIGURED_MESSAGE,
             ], 400);
         }
 
-        $localeNames = [
-            'en_US' => 'English',
-            'es_MX' => 'Spanish (Mexican)',
-            'pt_BR' => 'Brazilian Portuguese',
-        ];
-
-        $targetName = $localeNames[$validated['target_locale']] ?? $validated['target_locale'];
-
-        $systemPrompt = "You are a professional translator. Translate the following text to {$targetName}. "
-            . "Preserve formatting, line breaks, and any HTML tags. "
-            . "Return ONLY the translated text, no explanations, no quotes, no markdown.";
-
         try {
-            $response = Http::withHeaders([
-                'Authorization' => "Bearer {$apiKey}",
-                'Content-Type'  => 'application/json',
-            ])
-                ->timeout(30)
-                ->post(rtrim($apiUrl, '/') . '/chat/completions', [
-                    'model'       => $model,
-                    'messages'    => [
-                        ['role' => 'system', 'content' => $systemPrompt],
-                        ['role' => 'user',   'content' => $validated['text']],
-                    ],
-                    'temperature' => 0.3,
-                    'max_tokens'  => 4096,
-                ]);
-
-            if (! $response->successful()) {
-                return response()->json([
-                    'error' => 'AI API error: ' . ($response->json('error.message') ?? $response->status()),
-                ], 502);
-            }
-
-            $translated = $response->json('choices.0.message.content');
-
-            if (empty($translated)) {
-                return response()->json([
-                    'error' => 'AI returned an empty response.',
-                ], 502);
-            }
+            $translated = $translator->translate(
+                $validated['text'],
+                $validated['target_locale'],
+                $validated['source_locale'] ?? null
+            );
 
             return response()->json([
-                'translated_text' => trim($translated),
+                'translated_text' => $translated,
             ]);
         } catch (\Throwable $e) {
             return response()->json([

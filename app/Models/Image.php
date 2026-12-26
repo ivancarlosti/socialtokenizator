@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Support\Locales;
 use App\Support\ObjectStorage;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class Image extends Model
@@ -24,9 +26,17 @@ class Image extends Model
         'headline_en_US',
         'headline_es_MX',
         'headline_pt_BR',
+        'headline_fr_FR',
+        'headline_h_CN',
+        'headline_hi_IN',
+        'headline_ar_SA',
         'description_en_US',
         'description_es_MX',
         'description_pt_BR',
+        'description_fr_FR',
+        'description_h_CN',
+        'description_hi_IN',
+        'description_ar_SA',
     ];
 
     protected static function booted(): void
@@ -43,21 +53,21 @@ class Image extends Model
 
         // Invalidate web-standards caches whenever a post changes
         static::created(function (Image $image) {
-            \Illuminate\Support\Facades\Cache::forget('web_standards.llms_txt');
-            \Illuminate\Support\Facades\Cache::forget('web_standards.llms_full_txt');
-            \Illuminate\Support\Facades\Cache::forget('web_standards.sitemap_xml');
+            Cache::forget('web_standards.llms_txt');
+            Cache::forget('web_standards.llms_full_txt');
+            Cache::forget('web_standards.sitemap_xml');
         });
 
         static::updated(function (Image $image) {
-            \Illuminate\Support\Facades\Cache::forget('web_standards.llms_txt');
-            \Illuminate\Support\Facades\Cache::forget('web_standards.llms_full_txt');
-            \Illuminate\Support\Facades\Cache::forget('web_standards.sitemap_xml');
+            Cache::forget('web_standards.llms_txt');
+            Cache::forget('web_standards.llms_full_txt');
+            Cache::forget('web_standards.sitemap_xml');
         });
 
         static::deleted(function (Image $image) {
-            \Illuminate\Support\Facades\Cache::forget('web_standards.llms_txt');
-            \Illuminate\Support\Facades\Cache::forget('web_standards.llms_full_txt');
-            \Illuminate\Support\Facades\Cache::forget('web_standards.sitemap_xml');
+            Cache::forget('web_standards.llms_txt');
+            Cache::forget('web_standards.llms_full_txt');
+            Cache::forget('web_standards.sitemap_xml');
         });
     }
 
@@ -103,25 +113,58 @@ class Image extends Model
     }
 
     /**
-     * Get a localized field using a fallback chain.
+     * Raw headline stored for exactly this locale (no fallback).
+     */
+    public function getRawHeadline(string $locale): ?string
+    {
+        $value = $this->getAttribute(Locales::headlineColumn($locale));
+        return ($value !== null && trim((string) $value) !== '') ? (string) $value : null;
+    }
+
+    /**
+     * Raw description stored for exactly this locale (no fallback).
+     */
+    public function getRawDescription(string $locale): ?string
+    {
+        $value = $this->getAttribute(Locales::descriptionColumn($locale));
+        return ($value !== null && trim((string) $value) !== '') ? (string) $value : null;
+    }
+
+    /**
+     * True when the post has content in the requested locale without falling back.
+     */
+    public function hasTranslation(string $locale): bool
+    {
+        return $this->getRawHeadline($locale) !== null || $this->getRawDescription($locale) !== null;
+    }
+
+    /**
+     * Get a localized field using a fallback chain:
+     * requested locale → default locale → any other available locale.
      */
     protected function getLocalizedField(string $field, string $locale): ?string
     {
-        $fallbackChain = [$locale];
+        $canonical = Locales::normalize($locale);
 
-        if ($locale === 'pt_BR') {
-            $fallbackChain[] = 'es_MX';
-            $fallbackChain[] = 'en_US';
-        } elseif ($locale === 'es_MX') {
-            $fallbackChain[] = 'en_US';
-            $fallbackChain[] = 'pt_BR';
-        } elseif ($locale === 'en_US') {
-            $fallbackChain[] = 'es_MX';
-            $fallbackChain[] = 'pt_BR';
+        $fallbackChain = [];
+        if ($canonical !== null) {
+            $fallbackChain[] = $canonical;
+        }
+
+        foreach ([Locales::defaultForRequest(), Locales::default()] as $default) {
+            if (! in_array($default, $fallbackChain, true)) {
+                $fallbackChain[] = $default;
+            }
+        }
+
+        foreach (Locales::codes() as $code) {
+            if (! in_array($code, $fallbackChain, true)) {
+                $fallbackChain[] = $code;
+            }
         }
 
         foreach ($fallbackChain as $loc) {
-            $col = $field . '_' . str_replace('-', '_', $loc);
+            $col = $field . '_' . Locales::columnSuffix($loc);
             $val = $this->getAttribute($col);
             if (! empty($val)) {
                 return $val;

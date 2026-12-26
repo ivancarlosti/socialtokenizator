@@ -69,8 +69,11 @@ class AppServiceProvider extends ServiceProvider
             }
             $themeColorLight  = $this->safeSetting('theme_color_light') ?: '#f9fafb';
             $themeColorDark   = $this->safeSetting('theme_color_dark') ?: '#111827';
-            $ogLocale         = Locales::default();
-            $ogLocaleAlternates = array_values(array_diff(array_keys(Locales::supported()), [$ogLocale]));
+            $ogLocale         = Locales::ogLocale(Locales::defaultForRequest(request()));
+            $ogLocaleAlternates = array_values(array_diff(
+                array_map(fn (string $code) => Locales::ogLocale($code), array_keys(Locales::supported())),
+                [$ogLocale]
+            ));
 
             $siteTimezone = $this->safeSetting('site_timezone') ?: config('app.timezone');
             if (! in_array($siteTimezone, timezone_identifiers_list(), true)) {

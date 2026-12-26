@@ -3,6 +3,7 @@
 use App\Auth\AuthMethodResolver;
 use App\Http\Controllers\AboutController;
 use App\Http\Controllers\FeedController;
+use App\Http\Controllers\Admin\BatchTranslateController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\GenerateController;
@@ -57,6 +58,7 @@ Route::get('/image/{uuid}', function (string $uuid) {
 });
 
 Route::get('/lang/{locale}', [LocaleController::class, 'switch'])->name('locale.switch');
+Route::post('/lang/reset', [LocaleController::class, 'reset'])->name('locale.reset');
 
 // Auth routes — registered conditionally based on AUTH_METHOD
 $method = AuthMethodResolver::current();
@@ -86,5 +88,15 @@ Route::middleware('admin')->prefix('admin')->group(function () {
     Route::get('/settings', [SettingsController::class, 'edit'])->name('admin.settings.edit');
     Route::post('/settings', [SettingsController::class, 'update'])->name('admin.settings.update');
     Route::post('/translate', [TranslateController::class, 'translate'])->name('admin.translate');
+    Route::get('/translate/batch', [BatchTranslateController::class, 'index'])->name('admin.translate.batch.index');
+    Route::post('/translate/batch', [BatchTranslateController::class, 'store'])->name('admin.translate.batch.store');
+    Route::get('/translate/batch/{batch}', [BatchTranslateController::class, 'show'])->name('admin.translate.batch.show');
+    Route::post('/translate/batch/{batch}/process', [BatchTranslateController::class, 'process'])->name('admin.translate.batch.process');
+    Route::post('/translate/batch/{batch}/pause', [BatchTranslateController::class, 'pause'])->name('admin.translate.batch.pause');
+    Route::post('/translate/batch/{batch}/resume', [BatchTranslateController::class, 'resume'])->name('admin.translate.batch.resume');
+    Route::post('/translate/batch/{batch}/retry', [BatchTranslateController::class, 'retry'])->name('admin.translate.batch.retry');
+    Route::post('/translate/batch/{batch}/apply', [BatchTranslateController::class, 'apply'])->name('admin.translate.batch.apply');
+    Route::post('/translate/batch/{batch}/items/{item}', [BatchTranslateController::class, 'updateItem'])->name('admin.translate.batch.items.update');
+    Route::delete('/translate/batch/{batch}', [BatchTranslateController::class, 'destroy'])->name('admin.translate.batch.destroy');
     Route::post('/generate', [GenerateController::class, 'generate'])->name('admin.generate');
 });

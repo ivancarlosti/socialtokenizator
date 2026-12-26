@@ -9,6 +9,7 @@ use App\Models\Source;
 use App\Models\Tag;
 use App\Rules\ImageFile;
 use App\Support\ImageMime;
+use App\Support\Locales;
 use App\Support\ImageUrlDownloader;
 use App\Support\ObjectStorage;
 use App\Support\OgImageProcessor;
@@ -38,22 +39,16 @@ class UploadController extends Controller
             $request->merge(['sources' => array_values($sources) ?: null]);
         }
 
-        $validated = $request->validate([
+        $validated = $request->validate(array_merge([
             'image'     => ['required_without:image_url', 'file', new ImageFile(['jpeg', 'png', 'webp', 'gif', 'avif']), 'max:32768'],
             'image_url' => ['nullable', 'required_without:image', 'string', 'url:http,https', 'max:2048'],
-            'headline_en_US' => ['nullable', 'string', 'max:300'],
-            'headline_es_MX' => ['nullable', 'string', 'max:300'],
-            'headline_pt_BR' => ['nullable', 'string', 'max:300'],
-            'description_en_US' => ['nullable', 'string', 'max:20000'],
-            'description_es_MX' => ['nullable', 'string', 'max:20000'],
-            'description_pt_BR' => ['nullable', 'string', 'max:20000'],
             'categories' => ['nullable', 'array'],
             'categories.*' => ['integer', 'exists:categories,id'],
             'tags' => ['nullable', 'string', 'max:500'],
             'sources' => ['nullable', 'array'],
             'sources.*.url' => ['nullable', 'url', 'max:1024'],
             'sources.*.label' => ['nullable', 'string', 'max:255'],
-        ]);
+        ], $this->localizedRules()));
 
         $authorId = $request->session()->get('admin_user_id');
 
@@ -85,7 +80,7 @@ class UploadController extends Controller
         }
 
         $image = DB::transaction(function () use ($imageMeta, $validated, $authorId) {
-            $image = Image::create([
+            $image = Image::create(array_merge([
                 'uuid'              => $imageMeta['uuid'],
                 'author_id'         => $authorId,
                 'r2_key'            => $imageMeta['r2_key'],
@@ -93,13 +88,7 @@ class UploadController extends Controller
                 'mime_type'         => $imageMeta['mime_type'],
                 'width'             => $imageMeta['width'],
                 'height'            => $imageMeta['height'],
-                'headline_en_US' => $validated['headline_en_US'] ?? null,
-                'headline_es_MX' => $validated['headline_es_MX'] ?? null,
-                'headline_pt_BR' => $validated['headline_pt_BR'] ?? null,
-                'description_en_US' => $validated['description_en_US'] ?? null,
-                'description_es_MX' => $validated['description_es_MX'] ?? null,
-                'description_pt_BR' => $validated['description_pt_BR'] ?? null,
-            ]);
+            ], $this->localizedValues($validated)));
 
             // Sync categories
             if (! empty($validated['categories'])) {
@@ -167,22 +156,16 @@ class UploadController extends Controller
             $request->merge(['sources' => array_values($sources) ?: null]);
         }
 
-        $validated = $request->validate([
+        $validated = $request->validate(array_merge([
             'image'     => ['nullable', 'file', new ImageFile(['jpeg', 'png', 'webp', 'gif', 'avif']), 'max:32768'],
             'image_url' => ['nullable', 'string', 'url:http,https', 'max:2048'],
-            'headline_en_US' => ['nullable', 'string', 'max:300'],
-            'headline_es_MX' => ['nullable', 'string', 'max:300'],
-            'headline_pt_BR' => ['nullable', 'string', 'max:300'],
-            'description_en_US' => ['nullable', 'string', 'max:20000'],
-            'description_es_MX' => ['nullable', 'string', 'max:20000'],
-            'description_pt_BR' => ['nullable', 'string', 'max:20000'],
             'categories' => ['nullable', 'array'],
             'categories.*' => ['integer', 'exists:categories,id'],
             'tags' => ['nullable', 'string', 'max:500'],
             'sources' => ['nullable', 'array'],
             'sources.*.url' => ['nullable', 'url', 'max:1024'],
             'sources.*.label' => ['nullable', 'string', 'max:255'],
-        ]);
+        ], $this->localizedRules()));
 
         $replaced = false;
         $oldOgKey = $image->og_image_key;
@@ -238,14 +221,7 @@ class UploadController extends Controller
             }
 
             // ── Metadata update ──
-            $image->update([
-                'headline_en_US' => $validated['headline_en_US'] ?? null,
-                'headline_es_MX' => $validated['headline_es_MX'] ?? null,
-                'headline_pt_BR' => $validated['headline_pt_BR'] ?? null,
-                'description_en_US' => $validated['description_en_US'] ?? null,
-                'description_es_MX' => $validated['description_es_MX'] ?? null,
-                'description_pt_BR' => $validated['description_pt_BR'] ?? null,
-            ]);
+            $image->update($this->localizedValues($validated));
 
             // Sync categories
             $image->categories()->sync($validated['categories'] ?? []);
@@ -303,5 +279,33 @@ class UploadController extends Controller
         if ($key !== null) {
             $image->update(['og_image_key' => $key]);
         }
+    }
+
+    /**
+     * Validation rules for every supported locale's headline and description.
+     */
+    private function localizedRules(): array
+    {
+        $rules = [];
+        foreach (Locales::codes() as $locale) {
+            $rules[Locales::headlineColumn($locale)] = ['nullable', 'string', 'max:300'];
+            $rules[Locales::descriptionColumn($locale)] = ['nullable', 'string', 'max:20000'];
+        }
+        return $rules;
+    }
+
+    /**
+     * Extract localized headline/description values from validated input.
+     */
+    private function localizedValues(array $validated): array
+    {
+        $values = [];
+        foreach (Locales::codes() as $locale) {
+            $headlineCol = Locales::headlineColumn($locale);
+            $descriptionCol = Locales::descriptionColumn($locale);
+            $values[$headlineCol] = $validated[$headlineCol] ?? null;
+            $values[$descriptionCol] = $validated[$descriptionCol] ?? null;
+        }
+        return $values;
     }
 }

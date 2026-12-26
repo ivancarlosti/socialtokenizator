@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Support\Locales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -17,12 +18,7 @@ class CategoryController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'handle'     => ['required', 'string', 'max:64', 'regex:/^[a-z0-9_-]+$/'],
-            'name_en_US' => ['nullable', 'string', 'max:128'],
-            'name_es_MX' => ['nullable', 'string', 'max:128'],
-            'name_pt_BR' => ['nullable', 'string', 'max:128'],
-        ]);
+        $validated = $request->validate($this->rules());
 
         $handle = Str::lower($validated['handle']);
 
@@ -32,18 +28,19 @@ class CategoryController extends Controller
                 ->withInput();
         }
 
-        if (empty($validated['name_en_US']) && empty($validated['name_es_MX']) && empty($validated['name_pt_BR'])) {
+        if (! $this->hasAnyName($validated)) {
             return redirect()->back()
-                ->withErrors(['name_en_US' => __('messages.category_at_least_one_name')])
+                ->withErrors(['name_'.Locales::columnSuffix(Locales::default()) => __('messages.category_at_least_one_name')])
                 ->withInput();
         }
 
-        Category::create([
-            'handle'     => $handle,
-            'name_en_US' => $validated['name_en_US'] ?? null,
-            'name_es_MX' => $validated['name_es_MX'] ?? null,
-            'name_pt_BR' => $validated['name_pt_BR'] ?? null,
-        ]);
+        $data = ['handle' => $handle];
+        foreach (Locales::codes() as $locale) {
+            $col = Locales::categoryNameColumn($locale);
+            $data[$col] = $validated[$col] ?? null;
+        }
+
+        Category::create($data);
 
         return redirect()->route('admin.categories.index')
             ->with('status', __('messages.category_created'));
@@ -51,12 +48,7 @@ class CategoryController extends Controller
 
     public function update(Request $request, Category $category)
     {
-        $validated = $request->validate([
-            'handle'     => ['required', 'string', 'max:64', 'regex:/^[a-z0-9_-]+$/'],
-            'name_en_US' => ['nullable', 'string', 'max:128'],
-            'name_es_MX' => ['nullable', 'string', 'max:128'],
-            'name_pt_BR' => ['nullable', 'string', 'max:128'],
-        ]);
+        $validated = $request->validate($this->rules());
 
         $handle = Str::lower($validated['handle']);
 
@@ -66,18 +58,19 @@ class CategoryController extends Controller
                 ->withInput();
         }
 
-        if (empty($validated['name_en_US']) && empty($validated['name_es_MX']) && empty($validated['name_pt_BR'])) {
+        if (! $this->hasAnyName($validated)) {
             return redirect()->back()
-                ->withErrors(['name_en_US' => __('messages.category_at_least_one_name')])
+                ->withErrors(['name_'.Locales::columnSuffix(Locales::default()) => __('messages.category_at_least_one_name')])
                 ->withInput();
         }
 
-        $category->update([
-            'handle'     => $handle,
-            'name_en_US' => $validated['name_en_US'] ?? null,
-            'name_es_MX' => $validated['name_es_MX'] ?? null,
-            'name_pt_BR' => $validated['name_pt_BR'] ?? null,
-        ]);
+        $data = ['handle' => $handle];
+        foreach (Locales::codes() as $locale) {
+            $col = Locales::categoryNameColumn($locale);
+            $data[$col] = $validated[$col] ?? null;
+        }
+
+        $category->update($data);
 
         return redirect()->route('admin.categories.index')
             ->with('status', __('messages.category_updated'));
@@ -89,5 +82,26 @@ class CategoryController extends Controller
 
         return redirect()->route('admin.categories.index')
             ->with('status', __('messages.category_deleted'));
+    }
+
+    private function rules(): array
+    {
+        $rules = [
+            'handle' => ['required', 'string', 'max:64', 'regex:/^[a-z0-9_-]+$/i'],
+        ];
+        foreach (Locales::codes() as $locale) {
+            $rules[Locales::categoryNameColumn($locale)] = ['nullable', 'string', 'max:128'];
+        }
+        return $rules;
+    }
+
+    private function hasAnyName(array $validated): bool
+    {
+        foreach (Locales::codes() as $locale) {
+            if (trim((string) ($validated[Locales::categoryNameColumn($locale)] ?? '')) !== '') {
+                return true;
+            }
+        }
+        return false;
     }
 }

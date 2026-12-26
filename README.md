@@ -42,7 +42,8 @@ A self-hosted, single-container image-sharing web app.
 - Object storage on **Cloudflare R2** or **AWS S3** (S3-compatible).
 - MariaDB / MySQL for metadata, tags, categories, and source links.
 - Server-rendered Open Graph + Twitter Card tags so links unfurl perfectly on X and Facebook.
-- Three-language UI (en_US, es_MX, pt_BR) with AI-powered translation for post descriptions.
+- Seven-language UI matching [ivancarlosti/sync](https://github.com/ivancarlosti/sync) (`en_US`, `pt_BR`, `es_MX`, `fr_FR`, `h_CN`, `hi_IN`, `ar_SA`), including RTL Arabic, with AI-powered translation and batch translation of existing posts.
+- Per-domain default language routing configured in admin settings (e.g. `domain.com` → one language, `domain2.net` → another).
 - Dark and light theme with auto-detection and manual toggle.
 - Designed to live behind a reverse proxy (Nginx, Traefik, Caddy…).
 
@@ -348,7 +349,9 @@ These details are also emitted as Open Graph/Twitter metadata (`article:author`,
 
 ## AI Translation
 
-The app supports one-click AI translation for post descriptions in the admin panel. Each description field (English, Spanish, Brazilian Portuguese) has a **"Translate with AI"** link. When clicked, it sends the content from another already-filled description field to an AI provider and fills the target field with the translation.
+The app supports one-click AI translation for headlines and descriptions in the admin panel. Every supported language field has **"Translate with AI"** links. When clicked, it sends the content from another already-filled field to an AI provider and fills the target field with the translation.
+
+There is also **Admin → Batch translation** (`/admin/translate/batch`) to translate existing posts into languages they were not previously translated into. You choose a source language and one or more target languages; progress is persisted in the database after every item, so you can stop, reload, review/edit the results, and resume or retry failed items later. Batches can apply translations automatically or wait for review before applying.
 
 ### Setup
 
@@ -390,17 +393,23 @@ The system prompt instructs the AI to preserve formatting, line breaks, and HTML
 
 ### Supported languages
 
-| Locale code | AI prompt target |
-|---|---|
-| `en_US` | en_US |
-| `es_MX` | es_MX |
-| `pt_BR` | pt_BR |
+The same seven locales shipped by [ivancarlosti/sync](https://github.com/ivancarlosti/sync) are supported. Hyphenated forms (`en-US`, `pt-BR`, …) are accepted as aliases.
+
+| Locale code | Language | Direction |
+|---|---|---|
+| `en_US` | English (US) | LTR |
+| `pt_BR` | Português (Brasil) | LTR |
+| `es_MX` | Español (México) | LTR |
+| `fr_FR` | Français (France) | LTR |
+| `h_CN` | 中文（简体） | LTR |
+| `hi_IN` | हिन्दी (भारत) | LTR |
+| `ar_SA` | العربية (السعودية) | RTL |
 
 ---
 
 ## AI Generation
 
-The app supports one-click AI post generation in the admin panel. On the **Upload** and **Edit** screens, a textarea lets you paste a press release or news article. Clicking **"Generate with AI"** sends the text to an AI provider, which returns headlines, descriptions (in all three languages), and tags — all populated into the form fields for review before publishing.
+The app supports one-click AI post generation in the admin panel. On the **Upload** and **Edit** screens, a textarea lets you paste a press release or news article. Clicking **"Generate with AI"** sends the text to an AI provider, which returns headlines, descriptions (in all supported languages), and tags — all populated into the form fields for review before publishing.
 
 It uses the same **OpenAI-compatible chat completions API** as translation (same `AI_API_KEY`, `AI_API_URL`, and `AI_MODEL` env vars). No additional configuration is required.
 
@@ -432,10 +441,14 @@ For the Press Release or News article provided, you must generate:
 3. **Tags:** 3 to 8 relevant tags (lowercase, short phrases) for categorizing the post.
 
 **Language Requirements**
-You must provide the complete output in all three of the following languages:
+You must provide the complete output in all supported languages:
+- "pt_BR" — Brazilian Portuguese
 - "en_US" — English (US)
-- "pt_BR" — Portuguese (Brazil)
 - "es_MX" — Spanish (Mexico)
+- "fr_FR" — French (France)
+- "h_CN" — Chinese (Simplified)
+- "hi_IN" — Hindi (India)
+- "ar_SA" — Arabic (Saudi Arabia)
 
 **Strict Privacy Constraints**
 - **NO CONTACT DATA:** You must strictly filter out and completely omit any personal data, email addresses, phone numbers, or contact information related to the PR contact, the author, or the PR company that shared the news.
@@ -507,7 +520,8 @@ All configurable options are in **Admin → Settings**. Changes take effect imme
 |---|---|
 | **Site logo** | Replaces the header text. Accepts PNG, SVG, WEBP, JPG, GIF — max 2 MB. |
 | **Favicon** | Browser tab icon. PNG, ICO, SVG, WEBP — max 512 KB. |
-| **Default language** | Sets the default locale for visitors. Supports en_US, es_MX, and pt_BR. |
+| **Default language** | Sets the global fallback locale for visitors. Supports all seven locales (`en_US`, `pt_BR`, `es_MX`, `fr_FR`, `h_CN`, `hi_IN`, `ar_SA`). |
+| **Per-domain default language** | Maps request hostnames to a default language (exact matches or `*.example.com` wildcards). Hosts not listed use the global default; visitors can still switch manually. |
 | **Posts per page** | Number of images shown per page in the feed (1–100). |
 | **Post URL prefix** | URL segment for post detail pages (default: `p`). Changing to `post` makes URLs `/post/{uuid}`. Requires container restart. |
 | **Hide title section** | When checked, the site title and subtitle are hidden at the top of the homepage. |

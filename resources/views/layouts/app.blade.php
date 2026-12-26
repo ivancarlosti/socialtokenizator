@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ str_replace('_', '-', $currentLocale) }}">
+<html lang="{{ \App\Support\Locales::htmlLang($currentLocale) }}" dir="{{ \App\Support\Locales::direction($currentLocale) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -145,6 +145,7 @@
                 @if($isAdmin)
                     <a href="{{ route('admin.upload.create') }}" class="text-accent">{{ __('messages.upload') }}</a>
                     <a href="{{ route('admin.categories.index') }}" class="text-accent">{{ __('messages.admin_categories') }}</a>
+                    <a href="{{ route('admin.translate.batch.index') }}" class="text-accent">{{ __('messages.batch_translate_title') }}</a>
                     <a href="{{ route('admin.settings.edit') }}" class="text-accent">{{ __('messages.settings') }}</a>
                     @if(\Illuminate\Support\Facades\Route::has('auth.logout'))
                         <form method="post" action="{{ route('auth.logout') }}" class="inline">
