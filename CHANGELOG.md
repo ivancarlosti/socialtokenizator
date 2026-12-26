@@ -1,3 +1,10 @@
+# [8.10.0](https://github.com/ivancarlosti/socialtokenizator/compare/v8.9.2...v8.10.0) (2026-12-26)
+
+
+### Features
+
+* **i18n:** expand to seven locales, add per-domain language routing and batch translation ([0368459](https://github.com/ivancarlosti/socialtokenizator/commit/0368459178c445efca6eec1bb8e32c9d8dc3a944))
+
 ## [8.9.2](https://github.com/ivancarlosti/socialtokenizator/compare/v8.9.1...v8.9.2) (2026-12-20)
 
 ## [8.9.1](https://github.com/ivancarlosti/socialtokenizator/compare/v8.9.0...v8.9.1) (2026-12-20)
