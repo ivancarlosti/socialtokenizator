@@ -228,6 +228,23 @@
         </div>
     @endif
 
+    @php
+        $statusLabels = [
+            'pending' => __('messages.batch_status_pending'),
+            'running' => __('messages.batch_status_running'),
+            'paused' => __('messages.batch_status_paused'),
+            'awaiting_review' => __('messages.batch_status_awaiting_review'),
+            'completed' => __('messages.batch_status_completed'),
+        ];
+        $itemLabels = [
+            'pending' => __('messages.batch_item_status_pending'),
+            'processing' => __('messages.batch_item_status_processing'),
+            'translated' => __('messages.batch_item_status_translated'),
+            'applied' => __('messages.batch_item_status_applied'),
+            'failed' => __('messages.batch_item_status_failed'),
+            'skipped' => __('messages.batch_item_status_skipped'),
+        ];
+    @endphp
     <script>
         (function () {
             const csrf = @json(csrf_token());
@@ -242,21 +259,8 @@
             const progressBar = document.getElementById('batch-progress-bar');
             const progressText = document.getElementById('batch-progress-text');
             const statusBadge = document.getElementById('batch-status-badge');
-            const statusLabels = @json([
-                'pending' => __('messages.batch_status_pending'),
-                'running' => __('messages.batch_status_running'),
-                'paused' => __('messages.batch_status_paused'),
-                'awaiting_review' => __('messages.batch_status_awaiting_review'),
-                'completed' => __('messages.batch_status_completed'),
-            ]);
-            const itemLabels = @json([
-                'pending' => __('messages.batch_item_status_pending'),
-                'processing' => __('messages.batch_item_status_processing'),
-                'translated' => __('messages.batch_item_status_translated'),
-                'applied' => __('messages.batch_item_status_applied'),
-                'failed' => __('messages.batch_item_status_failed'),
-                'skipped' => __('messages.batch_item_status_skipped'),
-            ]);
+            const statusLabels = @json($statusLabels);
+            const itemLabels = @json($itemLabels);
 
             let running = false;
             let stopRequested = false;
